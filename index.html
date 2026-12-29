@@ -132,11 +132,11 @@
           <article class="challenge-card">
             <img class="challenge-art" data-cover="fur_elise" alt="" />
             <div class="challenge-info">
-              <h3 data-i18n="challenge_zen_title"></h3>
-              <p data-i18n="challenge_zen_desc"></p>
-              <span class="challenge-tag" data-i18n="challenge_zen_tag"></span>
+              <h3 data-i18n="challenge_sudden_title"></h3>
+              <p data-i18n="challenge_sudden_desc"></p>
+              <span class="challenge-tag" data-i18n="challenge_sudden_tag"></span>
             </div>
-            <button id="btn-challenge-zen" class="btn-round" aria-label="Play"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
+            <button id="btn-challenge-sudden" class="btn-round" aria-label="Play"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></button>
           </article>
         </div>
         <h3 class="group-title" data-i18n="my_records">내 플레이 기록</h3>
@@ -188,7 +188,7 @@
           <span class="milestone m-2" id="ms-2"></span>
           <span class="milestone m-3" id="ms-3"></span>
         </div>
-        <div class="hud-song"><span id="hud-song-name"></span><span id="hud-mode-badge" class="hud-mode-badge hidden">NO-FAIL</span></div>
+        <div class="hud-song"><span id="hud-song-name"></span><span id="hud-mode-badge" class="hud-mode-badge hidden" data-i18n="badge_gameover"></span></div>
       </div>
 
       <div id="game-loading" class="game-loading hidden"><span class="eq"><i></i><i></i><i></i><i></i></span><span data-i18n="loading_piano">피아노 준비 중</span></div>
@@ -242,11 +242,12 @@
           <p id="result-song-artist" class="overlay-sub"></p>
           <div id="result-score" class="result-score">0</div>
           <p class="result-best"><span id="result-new-best" class="new-best hidden">NEW BEST</span><span id="result-best-line"></span></p>
-          <div class="judge-bar" id="result-bar"><i class="p"></i><i class="g"></i><i class="c"></i></div>
+          <div class="judge-bar" id="result-bar"><i class="p"></i><i class="g"></i><i class="c"></i><i class="m"></i></div>
           <dl class="result-breakdown">
             <div><dt class="p">PERFECT</dt><dd id="res-perfect">0</dd></div>
             <div><dt class="g">GREAT</dt><dd id="res-great">0</dd></div>
             <div><dt class="c">COOL</dt><dd id="res-cool">0</dd></div>
+            <div><dt class="m">MISS</dt><dd id="res-miss">0</dd></div>
             <div><dt data-i18n="max_combo">최대 콤보</dt><dd id="res-combo">0</dd></div>
             <div><dt data-i18n="accuracy">정확도</dt><dd id="res-acc">100%</dd></div>
             <div><dt data-i18n="peak_speed">최고 속도</dt><dd id="res-speed">1.0x</dd></div>
@@ -348,11 +349,11 @@
 
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-name" data-i18n="setting_nofail">연습 모드 (No-Fail)</span>
-              <span class="setting-desc" data-i18n="setting_nofail_desc">실수해도 게임 오버 없이 계속 연주</span>
+              <span class="setting-name" data-i18n="setting_gameover">실수하면 게임 오버</span>
+              <span class="setting-desc" data-i18n="setting_gameover_desc">끄면 틀려도 끊기지 않고 계속 연주</span>
             </div>
             <label class="switch">
-              <input id="chk-nofail" type="checkbox" />
+              <input id="chk-gameover" type="checkbox" />
               <span class="switch-track"></span>
             </label>
           </div>

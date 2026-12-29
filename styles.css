@@ -10,6 +10,7 @@
   --perfect: #ffc93d;
   --great: #4fe0a8;
   --cool: #6cc7ff;
+  --miss: #ff6b80;
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --font: 'Outfit', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
 }
@@ -375,7 +376,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .milestone.reached .i { animation: earn 0.5s var(--spring); }
 @keyframes earn { 0% { transform: scale(0.4) rotate(-40deg); } 55% { transform: scale(1.75); } }
 .hud-song { display: flex; justify-content: space-between; margin: 1px 4px 0; font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 5px rgba(5, 5, 25, 0.8); }
-.hud-mode-badge { color: var(--great); }
+.hud-mode-badge { color: var(--miss); }
 
 .game-loading { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); font-size: 15px; font-weight: 700; }
 .game-loading .eq { height: 36px; gap: 5px; }
@@ -440,10 +441,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .judge-bar .p { background: var(--perfect); }
 .judge-bar .g { background: var(--great); }
 .judge-bar .c { background: var(--cool); }
-.result-breakdown { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 6px; margin-bottom: 16px; }
+.judge-bar .m { background: var(--miss); }
+.result-breakdown { display: grid; grid-template-columns: repeat(12, 1fr); gap: 10px 0; margin-bottom: 16px; }
+.result-breakdown > div { grid-column: span 3; }
+.result-breakdown > div:nth-child(n + 5) { grid-column: span 4; }
 .result-breakdown dt { font-size: 13px; font-weight: 700; color: var(--muted); }
 .result-breakdown dt.p { color: var(--perfect); }
 .result-breakdown dt.g { color: var(--great); }
+.result-breakdown dt.m { color: var(--miss); }
 .result-breakdown dt.c { color: var(--cool); }
 .result-breakdown dd { font-size: 21px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .results-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 9px; }

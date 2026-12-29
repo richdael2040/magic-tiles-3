@@ -2,8 +2,9 @@
 // - Wait-for-START tile mechanic
 // - Real-time scrolling with a look-ahead backing track scheduler on the audio clock
 // - Multi-touch + Mouse + 4-key Keyboard input
-// - Authentic tap / hold / double-chord / red-flash-rewind fail mechanics
-// - Seamless 3-Star -> 3-Crown Endless Speed-Up loop & Free Revive flow
+// - Tap / hold / double tiles; a mistake shows MISS and the song goes on
+// - Seamless 3-Star -> 3-Crown Endless Speed-Up loop
+// - Optional game-over rule (settings, Sudden Death) with red-flash rewind and one free revive
 window.MT = window.MT || {};
 
 (function () {
@@ -28,7 +29,7 @@ window.MT = window.MT || {};
       this.baseSpeedMult = 1.0;
       this.loopSpeedMult = 1.0;
       this.peakSpeed = 1.0;
-      this.noFailOverride = false;
+      this.gameOverOn = false; // by default a mistake only breaks the combo
 
       // Active chart entities
       this.tiles = [];
@@ -105,7 +106,7 @@ window.MT = window.MT || {};
       this.diffMode = window.MT.getDifficultyMode(diffId);
       const userBaseSpeed = options.speedMult || settings.baseSpeed || 1.0;
       this.baseSpeedMult = userBaseSpeed * this.diffMode.speedMult;
-      this.noFailOverride = options.noFail !== undefined ? options.noFail : !!settings.noFail;
+      this.gameOverOn = options.gameOver !== undefined ? options.gameOver : !!settings.gameOver;
       this.loopSpeedMult = 1.0;
       this.peakSpeed = this.getEffectiveSpeed();
 
@@ -121,6 +122,12 @@ window.MT = window.MT || {};
       this.missedCount = 0;
       this.starsEarned = 0;
       this.crownsEarned = 0;
+      this.starMarks = [false, false, false];
+      this.crownMarks = [false, false, false];
+      this.stageStartBeat = 0; // where the current star or crown lap began
+      this.checkpoint = 0;
+      this.sectionHits = 0;
+      this.sectionSlips = 0;
       this.reviveUsed = false;
 
       this.lanePressGlow = [0, 0, 0, 0];
@@ -230,7 +237,7 @@ window.MT = window.MT || {};
         maxCombo: this.maxCombo,
         accuracy,
         peakSpeed: this.peakSpeed,
-        noFail: this.noFailOverride
+        missed: this.missedCount
       };
       if (this.cb.onResults) this.cb.onResults(summary);
     }
@@ -368,12 +375,9 @@ window.MT = window.MT || {};
           return;
         }
         // MIS-TAP on empty lane!
-        if (this.noFailOverride) {
-          this.combo = 0;
-          window.MT.Audio.playFail(false);
-          return;
-        }
-        this._triggerFailWrongTap(lane, pointerY !== null ? pointerY : layout.judgeY - layout.tapTileH * 0.35);
+        const tapY = pointerY !== null ? pointerY : layout.judgeY - layout.tapTileH * 0.35;
+        if (this.gameOverOn) this._triggerFailWrongTap(lane, tapY);
+        else this._slipWrongTap(lane, tapY);
         return;
       }
 
@@ -454,6 +458,7 @@ window.MT = window.MT || {};
       }
 
       // Scoring (authentic Magic Tiles 3 combo scaling!)
+      this.sectionHits += 1;
       this.combo += 1;
       if (this.combo > this.maxCombo) this.maxCombo = this.combo;
 
@@ -487,6 +492,26 @@ window.MT = window.MT || {};
       }
 
       this._emitHud(false, true);
+    }
+
+    /** A mistake that does not stop the song: the combo breaks and MISS is shown. */
+    _slip() {
+      this.missedCount += 1;
+      this.sectionSlips += 1;
+      this.combo = 0;
+      this.lastJudgment = 'MISS';
+      this.judgmentAge = 0;
+    }
+
+    _slipWrongTap(lane, y) {
+      this._slip();
+      // Mashing must not pile up into noise
+      if (!this.errorTile) {
+        window.MT.Audio.playFail(false);
+        this.renderer.shake = 0.5;
+        if (navigator.vibrate) navigator.vibrate(25);
+      }
+      this.errorTile = { lane, y, elapsed: 0 };
     }
 
     _triggerFailWrongTap(lane, y) {
@@ -567,6 +592,8 @@ window.MT = window.MT || {};
       const bps = this.getBps();
       this.currentBeat += bps * dt;
 
+      if (this.errorTile && (this.errorTile.elapsed += dt) > 0.34) this.errorTile = null;
+
       const layout = this.getLayout();
 
       // 1. Schedule backing piano harmonies & EDM drums tightly on beat
@@ -616,15 +643,12 @@ window.MT = window.MT || {};
 
         // Miss when the tile's front edge drops clearly past the screen bottom
         if (bottomY > layout.H + Math.min(layout.tapTileH * 0.65, h * 0.65)) {
-          if (this.noFailOverride) {
-            tile.state = 'hit';
-            tile.hitVisualTime = this.visualTime - 1;
-            this.missedCount += 1;
-            this.combo = 0;
-          } else {
+          if (this.gameOverOn) {
             this._triggerFailMissedTile(tile);
             return;
           }
+          tile.state = 'missed'; // slides off in red while the song goes on
+          this._slip();
         }
       }
 
@@ -691,60 +715,78 @@ window.MT = window.MT || {};
       }
     }
 
+    /**
+     * Each lap has three checkpoints. A star (later a crown) is earned when at least 60% of the
+     * section before it was played cleanly, so letting the song run by itself earns nothing.
+     * A missing one can be won on the next lap; the speed only climbs once all three stars are in.
+     */
     _updateProgression() {
       const loopLen = Math.max(16, this.loopTotalBeats);
-      // Stage 1 (0 -> loopLen): Stars 1, 2, 3
-      if (this.starsEarned < 3) {
-        const ratio = Math.max(0, Math.min(1, this.currentBeat / loopLen));
-        const targetStars = ratio >= 0.985 ? 3 : ratio >= 0.666 ? 2 : ratio >= 0.333 ? 1 : 0;
-        if (targetStars > this.starsEarned) {
-          this.starsEarned = targetStars;
-          window.MT.Audio.playStar();
-          this.renderer.spawnMilestoneConfetti(false);
-          if (this.starsEarned === 3) {
-            const step = (this.diffMode && this.diffMode.crownStep) || 0.15;
-            this.loopIndex = 2; // the crown lap already runs one step faster
-            this.loopSpeedMult = 1 + step;
-            const eff = this.getEffectiveSpeed();
-            if (eff > this.peakSpeed) this.peakSpeed = eff;
-            window.MT.Audio.setTempo(this.getBps());
-            this.renderer.showBanner(
-              window.MT.t('crown_mode_banner'),
-              `${window.MT.t('speed_up_banner')} ${eff.toFixed(2)}x`,
-              '#ffd447'
-            );
-          }
-          this._emitHud(true);
-        }
-      } else {
-        // Stage 2+ (Endless Crown Mode): Crowns 1, 2, 3 across loop 1 (and speed keeps climbing every loop!)
-        const crownBeats = Math.max(0, this.currentBeat - this.loopTotalBeats);
-        const crownRatio = Math.min(1, crownBeats / (loopLen * 1.15));
-        const targetCrowns = crownRatio >= 0.98 ? 3 : crownRatio >= 0.66 ? 2 : crownRatio >= 0.33 ? 1 : 0;
-        if (targetCrowns > this.crownsEarned) {
-          this.crownsEarned = targetCrowns;
-          window.MT.Audio.playCrown();
-          this.renderer.spawnMilestoneConfetti(true);
-          this._emitHud(true);
-        }
+      const crownStage = this.starsEarned >= 3;
+      const points = crownStage ? [0.33, 0.66, 0.98] : [0.333, 0.666, 0.985];
+      const marks = crownStage ? this.crownMarks : this.starMarks;
+      const stageLen = crownStage ? loopLen * 1.15 : loopLen;
+      const step = (this.diffMode && this.diffMode.crownStep) || 0.15;
 
-        // Smooth speed step-up when crossing loop 2, 3, 4...
-        const completedLoops = Math.floor(this.currentBeat / (loopLen + 2.0)) + 1;
-        if (completedLoops > this.loopIndex && completedLoops >= 2) {
-          const step = (this.diffMode && this.diffMode.crownStep) || 0.15;
-          this.loopIndex = completedLoops;
-          this.loopSpeedMult = Math.min(1.9, 1 + (this.loopIndex - 1) * step);
-          const eff = this.getEffectiveSpeed();
-          if (eff > this.peakSpeed) this.peakSpeed = eff;
-          window.MT.Audio.setTempo(this.getBps());
+      while (this.checkpoint < 3 && this.currentBeat - this.stageStartBeat >= points[this.checkpoint] * stageLen) {
+        const clean = this.sectionHits >= this.sectionSlips * 1.5;
+        this.sectionHits = 0;
+        this.sectionSlips = 0;
+        const i = this.checkpoint++;
+        if (!clean || marks[i]) continue;
+        marks[i] = true;
+        if (crownStage) {
+          this.crownsEarned += 1;
+          window.MT.Audio.playCrown();
+        } else {
+          this.starsEarned += 1;
+          window.MT.Audio.playStar();
+        }
+        this.renderer.spawnMilestoneConfetti(crownStage);
+        if (!crownStage && this.starsEarned === 3) {
+          this.stageStartBeat = this.currentBeat;
+          this.crownStartBeat = this.currentBeat;
+          this.checkpoint = 0;
+          this._setLoopSpeed(2, step); // the crown lap already runs one step faster
+          this.renderer.showBanner(
+            window.MT.t('crown_mode_banner'),
+            `${window.MT.t('speed_up_banner')} ${this.getEffectiveSpeed().toFixed(2)}x`,
+            '#ffd447'
+          );
+          this._emitHud(true);
+          return;
+        }
+        this._emitHud(true);
+      }
+
+      // Lap over with something still missing: go round again for it
+      const lapLen = crownStage ? stageLen : loopLen + 2;
+      if (this.checkpoint === 3 && !marks.every(Boolean) && this.currentBeat - this.stageStartBeat >= lapLen) {
+        this.stageStartBeat += lapLen;
+        this.checkpoint = 0;
+        if (!crownStage) this.renderer.showBanner(window.MT.t('retry_banner'), window.MT.t('retry_banner_sub'), '#7fe3ff');
+      }
+
+      // Endless speed-up, one step per lap of crown mode
+      if (crownStage) {
+        const lap = Math.floor((this.currentBeat - this.crownStartBeat) / (loopLen + 2)) + 2;
+        if (lap > this.loopIndex) {
+          this._setLoopSpeed(lap, step);
           this.renderer.showBanner(
             window.MT.t('speed_up_banner'),
-            `ENDLESS ${this.loopIndex - 1} · ${eff.toFixed(2)}x`,
+            `ENDLESS ${lap - 1} · ${this.getEffectiveSpeed().toFixed(2)}x`,
             '#ff8a3d'
           );
           this._emitHud(true);
         }
       }
+    }
+
+    _setLoopSpeed(lap, step) {
+      this.loopIndex = lap;
+      this.loopSpeedMult = Math.min(1.9, 1 + (lap - 1) * step);
+      this.peakSpeed = Math.max(this.peakSpeed, this.getEffectiveSpeed());
+      window.MT.Audio.setTempo(this.getBps());
     }
 
     _appendNextLoop() {
@@ -807,23 +849,17 @@ window.MT = window.MT || {};
       if (!this.cb.onHudUpdate || !this.song) return;
       const loopLen = Math.max(16, this.loopTotalBeats);
       const isCrownStage = this.starsEarned >= 3;
-      let progress = 0;
-      if (!isCrownStage) {
-        progress = Math.max(0, Math.min(1, this.currentBeat / loopLen));
-      } else {
-        const crownBeats = Math.max(0, this.currentBeat - loopLen);
-        progress = Math.max(0, Math.min(1, crownBeats / (loopLen * 1.15)));
-      }
+      const stageLen = isCrownStage ? loopLen * 1.15 : loopLen;
+      const progress = Math.max(0, Math.min(1, (this.currentBeat - this.stageStartBeat) / stageLen));
       this.cb.onHudUpdate({
         score: this.score,
         scorePop,
         progress,
         isCrownStage,
-        stars: this.starsEarned,
-        crowns: this.crownsEarned,
+        marks: isCrownStage ? this.crownMarks : this.starMarks,
         speed: this.getEffectiveSpeed(),
         diffBadge: this.diffMode ? this.diffMode.badge : 'NORMAL',
-        noFail: this.noFailOverride,
+        gameOverOn: this.gameOverOn,
         songTitle: this.song.title,
         forceMilestone
       });

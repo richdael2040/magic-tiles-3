@@ -8,7 +8,8 @@ window.MT = window.MT || {};
   const JUDGE = {
     PERFECT: { stops: ['#fffbe0', '#ffdc5e', '#ff9d2e'], glow: '#ffc23d' },
     GREAT: { stops: ['#f0fff8', '#7bf5c4', '#1fcf93'], glow: '#35e3a6' },
-    COOL: { stops: ['#f2fbff', '#a4e0ff', '#4db4f5'], glow: '#5cc4ff' }
+    COOL: { stops: ['#f2fbff', '#a4e0ff', '#4db4f5'], glow: '#5cc4ff' },
+    MISS: { stops: ['#ffe3e8', '#ff8198', '#e8284f'], glow: '#ff3d63' }
   };
   const FONT = 'Outfit, "Noto Sans KR", sans-serif';
   const CROWN_ACCENT = '#ffd25e';

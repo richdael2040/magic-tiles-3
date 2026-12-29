@@ -125,9 +125,9 @@ window.MT = window.MT || {};
         this.launchSong(pick);
       });
 
-      $('btn-challenge-zen').addEventListener('click', () => {
+      $('btn-challenge-sudden').addEventListener('click', () => {
         const pick = this.currentSong || window.MT.SONGS[0];
-        this.launchSong(pick, { noFail: true });
+        this.launchSong(pick, { gameOver: true });
       });
 
       // Gameplay HUD & Overlays
@@ -150,7 +150,13 @@ window.MT = window.MT || {};
 
       $('btn-quit').addEventListener('click', () => {
         window.MT.Audio.playUiClick();
-        this.returnToLobby();
+        if (this.engine.score === 0) {
+          this.returnToLobby();
+          return;
+        }
+        // The song never ends by itself, so this is where a run gets its results and is saved
+        $('overlay-pause').classList.add('hidden');
+        this.engine.finishToResults();
       });
 
       // Revive overlay buttons
@@ -238,8 +244,8 @@ window.MT = window.MT || {};
       $('chk-key-hints').addEventListener('change', (e) => {
         window.MT.Store.updateSettings({ showKeyHints: e.target.checked });
       });
-      $('chk-nofail').addEventListener('change', (e) => {
-        window.MT.Store.updateSettings({ noFail: e.target.checked });
+      $('chk-gameover').addEventListener('change', (e) => {
+        window.MT.Store.updateSettings({ gameOver: e.target.checked });
       });
       $('chk-reverb').addEventListener('change', (e) => {
         window.MT.Store.updateSettings({ reverb: e.target.checked });
@@ -345,7 +351,7 @@ window.MT = window.MT || {};
       $('inp-offset').value = s.offsetMs;
       $('val-offset').textContent = `${s.offsetMs > 0 ? '+' : ''}${s.offsetMs} ms`;
       $('chk-key-hints').checked = !!s.showKeyHints;
-      $('chk-nofail').checked = !!s.noFail;
+      $('chk-gameover').checked = !!s.gameOver;
       $('chk-reverb').checked = !!s.reverb;
       this.syncKeybindCaps();
     }
@@ -600,7 +606,7 @@ window.MT = window.MT || {};
       $('pause-song-title').textContent = lang === 'ko' ? song.titleKo : song.title;
 
       // Reset milestones to stars
-      this._setMilestoneMode(false, 0);
+      this._setMilestoneMode(false, []);
 
       this._setAmbient(song);
       window.MT.Audio.ensureContext(); // inside the click, so browsers allow sound
@@ -646,16 +652,16 @@ window.MT = window.MT || {};
         dp.textContent = data.diffBadge;
         dp.className = `hud-diff ${data.diffBadge.toLowerCase()}`;
       }
-      $('hud-mode-badge').classList.toggle('hidden', !data.noFail);
+      $('hud-mode-badge').classList.toggle('hidden', !data.gameOverOn);
       $('progress-fill').style.width = `${(data.progress * 100).toFixed(1)}%`;
 
       if (data.forceMilestone || data.isCrownStage !== this.hudCrownMode) {
         this.hudCrownMode = data.isCrownStage;
-        this._setMilestoneMode(data.isCrownStage, data.isCrownStage ? data.crowns : data.stars);
+        this._setMilestoneMode(data.isCrownStage, data.marks);
       }
     }
 
-    _setMilestoneMode(isCrown, count) {
+    _setMilestoneMode(isCrown, marks) {
       $('progress-fill').classList.toggle('crown-mode', isCrown);
       for (let i = 1; i <= 3; i++) {
         const el = $(`ms-${i}`);
@@ -664,11 +670,12 @@ window.MT = window.MT || {};
           el.dataset.icon = name;
           el.innerHTML = icon(name);
         }
-        el.classList.toggle('reached', count >= i);
+        el.classList.toggle('reached', !!marks[i - 1]);
       }
     }
 
     onPause() {
+      $('btn-quit').textContent = window.MT.t(this.engine.score > 0 ? 'finish_song' : 'back_to_songs');
       $('overlay-pause').classList.remove('hidden');
     }
 
@@ -717,6 +724,7 @@ window.MT = window.MT || {};
       $('res-perfect').textContent = summary.perfect.toLocaleString();
       $('res-great').textContent = summary.great.toLocaleString();
       $('res-cool').textContent = summary.cool.toLocaleString();
+      $('res-miss').textContent = summary.missed.toLocaleString();
       $('res-combo').textContent = summary.maxCombo.toLocaleString();
       $('res-acc').textContent = `${summary.accuracy}%`;
       $('res-speed').textContent = `${summary.peakSpeed.toFixed(2)}x`;
@@ -725,7 +733,7 @@ window.MT = window.MT || {};
       const token = this.launchToken;
       const later = (fn, ms) => setTimeout(() => token === this.launchToken && fn(), ms);
 
-      const counts = [summary.perfect, summary.great, summary.cool];
+      const counts = [summary.perfect, summary.great, summary.cool, summary.missed];
       [...$('result-bar').children].forEach((el, i) => {
         el.hidden = !counts[i];
         el.style.flexGrow = 0;
