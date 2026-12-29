@@ -1,0 +1,783 @@
+// Core Magic Tiles 3 Gameplay Engine:
+// - Wait-for-START tile mechanic
+// - Audio-clock synchronized scrolling & lookahead backing track scheduler
+// - Multi-touch + Mouse + 4-key Keyboard input
+// - Authentic tap / hold / double-chord / red-flash-rewind fail mechanics
+// - Seamless 3-Star -> 3-Crown Endless Speed-Up loop & Free Revive flow
+window.MT = window.MT || {};
+
+(function () {
+  class GameEngine {
+    constructor(canvas, callbacks) {
+      this.canvas = canvas;
+      this.renderer = new window.MT.StageRenderer(canvas);
+      this.cb = callbacks || {};
+
+      this.song = null;
+      this.phase = 'idle'; // idle | waiting_start | playing | paused | countdown | failing | revive | results
+      this.rafId = null;
+      this.lastFrameTs = 0;
+      this.visualTime = 0;
+
+      // Timing & music progression
+      this.currentBeat = 0;
+      this.loopIndex = 0;
+      this.loopTotalBeats = 64;
+      this.nextLoopStartBeat = 64;
+      this.baseSpeedMult = 1.0;
+      this.loopSpeedMult = 1.0;
+      this.peakSpeed = 1.0;
+      this.noFailOverride = false;
+
+      // Active chart entities
+      this.tiles = [];
+      this.accomp = [];
+      this.accompCursor = 0;
+
+      // Score & progression stats
+      this.score = 0;
+      this.combo = 0;
+      this.maxCombo = 0;
+      this.perfect = 0;
+      this.great = 0;
+      this.cool = 0;
+      this.missedCount = 0;
+      this.starsEarned = 0;
+      this.crownsEarned = 0;
+      this.reviveUsed = false;
+
+      // Lane input state
+      this.lanePressGlow = [0, 0, 0, 0];
+      this.laneDownCount = [0, 0, 0, 0];
+      this.activeHoldByLane = [null, null, null, null];
+      this.pointerLaneMap = new Map();
+      this.keyDownSet = new Set();
+
+      // Feedback & fail state
+      this.lastJudgment = '';
+      this.judgmentAge = 99;
+      this.errorTile = null;
+      this.failElapsed = 0;
+      this.failRewindTargetBeat = null;
+      this.countdownLeft = 0;
+      this.countdownText = '';
+      this.countdownLastInt = 0;
+
+      this._bindCanvasInput();
+    }
+
+    getEffectiveSpeed() {
+      return this.baseSpeedMult * this.loopSpeedMult;
+    }
+
+    getBps() {
+      if (!this.song) return 2;
+      return (this.song.bpm / 60) * this.getEffectiveSpeed();
+    }
+
+    getLayout() {
+      const W = this.renderer.width;
+      const H = this.renderer.height;
+      const laneW = W / 4;
+      const judgeY = H * 0.785;
+      const tapTileH = Math.round(Math.min(H * 0.215, laneW * 1.56));
+      const pxPerBeat = Math.round(H * 0.225);
+      return { W, H, laneW, judgeY, tapTileH, pxPerBeat };
+    }
+
+    startSong(song, options = {}) {
+      window.MT.Audio.stopPreview();
+      window.MT.Audio.ensureContext();
+
+      this.song = song;
+      this.renderer.resize();
+      this.renderer.resetVfx();
+
+      const settings = window.MT.Store.getSettings();
+      this.baseSpeedMult = options.speedMult || settings.baseSpeed || 1.0;
+      this.noFailOverride = options.noFail !== undefined ? options.noFail : !!settings.noFail;
+      this.loopSpeedMult = 1.0;
+      this.peakSpeed = this.getEffectiveSpeed();
+
+      this.loopIndex = 0;
+      this.builtLoopCount = 1;
+      this.currentBeat = 0;
+      this.score = 0;
+      this.combo = 0;
+      this.maxCombo = 0;
+      this.perfect = 0;
+      this.great = 0;
+      this.cool = 0;
+      this.missedCount = 0;
+      this.starsEarned = 0;
+      this.crownsEarned = 0;
+      this.reviveUsed = false;
+
+      this.lanePressGlow = [0, 0, 0, 0];
+      this.laneDownCount = [0, 0, 0, 0];
+      this.activeHoldByLane = [null, null, null, null];
+      this.pointerLaneMap.clear();
+      this.keyDownSet.clear();
+      this.lastJudgment = '';
+      this.judgmentAge = 99;
+      this.errorTile = null;
+      this.failElapsed = 0;
+      this.failRewindTargetBeat = null;
+
+      // Build Loop 0 chart
+      const built = window.MT.buildSongChart(song, 0, 0);
+      this.tiles = built.tiles;
+      this.accomp = built.accomp;
+      this.accompCursor = 0;
+      this.loopTotalBeats = built.totalBeats;
+      this.nextLoopStartBeat = built.totalBeats + 1.5;
+
+      // Mark the very first tile as the iconic glowing START tile!
+      if (this.tiles.length > 0) {
+        const firstBeat = this.tiles[0].beat;
+        this.currentBeat = firstBeat;
+        this.tiles[0].isStartTile = true;
+      }
+
+      this.phase = 'waiting_start';
+      this._emitHud(true);
+
+      this.lastFrameTs = performance.now();
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+      const tick = (ts) => {
+        this._frame(ts);
+        if (this.phase !== 'idle') {
+          this.rafId = requestAnimationFrame(tick);
+        }
+      };
+      this.rafId = requestAnimationFrame(tick);
+    }
+
+    stop() {
+      this.phase = 'idle';
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this._releaseAllHolds();
+    }
+
+    pause() {
+      if (this.phase !== 'playing' && this.phase !== 'countdown') return;
+      this._releaseAllHolds();
+      this.phase = 'paused';
+      if (this.cb.onPause) this.cb.onPause();
+    }
+
+    resumeWithCountdown() {
+      if (this.phase !== 'paused' && this.phase !== 'revive') return;
+      this.phase = 'countdown';
+      this.countdownLeft = 2.4;
+      this.countdownLastInt = 4;
+      this.countdownText = '3';
+      this.lastFrameTs = performance.now();
+    }
+
+    revive() {
+      if (this.phase !== 'revive') return;
+      this.reviveUsed = true;
+      this.errorTile = null;
+      this.failRewindTargetBeat = null;
+
+      // Clear any missed or dangerously close tiles within the next 1.6 beats so revival is clean & fair
+      for (const tile of this.tiles) {
+        if (tile.state === 'missed' || (tile.state === 'pending' && tile.beat <= this.currentBeat + 1.5)) {
+          tile.state = 'hit';
+          tile.hitVisualTime = this.visualTime - 1;
+        }
+      }
+      this.combo = 0;
+      this.resumeWithCountdown();
+    }
+
+    finishToResults() {
+      this._releaseAllHolds();
+      this.phase = 'results';
+      const totalHits = this.perfect + this.great + this.cool;
+      const totalJudged = totalHits + this.missedCount;
+      const weighted = this.perfect * 1.0 + this.great * 0.8 + this.cool * 0.55;
+      const accuracy = totalJudged > 0 ? Math.round((weighted / totalJudged) * 100) : 0;
+
+      const summary = {
+        song: this.song,
+        score: this.score,
+        stars: this.starsEarned,
+        crowns: this.crownsEarned,
+        perfect: this.perfect,
+        great: this.great,
+        cool: this.cool,
+        maxCombo: this.maxCombo,
+        accuracy,
+        peakSpeed: this.peakSpeed,
+        noFail: this.noFailOverride
+      };
+      if (this.cb.onResults) this.cb.onResults(summary);
+    }
+
+    // ==================== INPUT HANDLING (POINTER + KEYBOARD) ====================
+    _bindCanvasInput() {
+      const getLaneAndY = (ev) => {
+        const rect = this.canvas.getBoundingClientRect();
+        const x = ev.clientX - rect.left;
+        const y = ev.clientY - rect.top;
+        const lane = Math.max(0, Math.min(3, Math.floor((x / rect.width) * 4)));
+        return { lane, y };
+      };
+
+      this.canvas.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        try {
+          this.canvas.setPointerCapture(ev.pointerId);
+        } catch (e) {}
+        const { lane, y } = getLaneAndY(ev);
+        this.pointerLaneMap.set(ev.pointerId, lane);
+        this.pressLane(lane, y);
+      });
+
+      const endPointer = (ev) => {
+        if (!this.pointerLaneMap.has(ev.pointerId)) return;
+        const lane = this.pointerLaneMap.get(ev.pointerId);
+        this.pointerLaneMap.delete(ev.pointerId);
+        this.releaseLane(lane);
+      };
+
+      this.canvas.addEventListener('pointerup', endPointer);
+      this.canvas.addEventListener('pointercancel', endPointer);
+    }
+
+    handleKeyDown(ev) {
+      if (this.phase === 'idle' || this.phase === 'results' || this.phase === 'revive') return false;
+      if (ev.code === 'Escape') {
+        if (this.phase === 'playing' || this.phase === 'countdown') {
+          this.pause();
+          return true;
+        }
+        return false;
+      }
+      if (this.phase !== 'waiting_start' && this.phase !== 'playing') return false;
+      if (ev.repeat || this.keyDownSet.has(ev.code)) return true;
+
+      const keys = window.MT.Store.getSettings().keys;
+      const lane = keys.indexOf(ev.code);
+      if (lane === -1) return false;
+
+      this.keyDownSet.add(ev.code);
+      this.pressLane(lane, null);
+      return true;
+    }
+
+    handleKeyUp(ev) {
+      if (!this.keyDownSet.has(ev.code)) return;
+      this.keyDownSet.delete(ev.code);
+      const keys = window.MT.Store.getSettings().keys;
+      const lane = keys.indexOf(ev.code);
+      if (lane !== -1) this.releaseLane(lane);
+    }
+
+    pressLane(lane, pointerY) {
+      if (this.phase !== 'waiting_start' && this.phase !== 'playing') return;
+      window.MT.Audio.ensureContext();
+
+      this.laneDownCount[lane] = (this.laneDownCount[lane] || 0) + 1;
+      this.lanePressGlow[lane] = 1.0;
+
+      const layout = this.getLayout();
+      const settings = window.MT.Store.getSettings();
+      const offsetBeats = ((settings.offsetMs || 0) / 1000) * this.getBps();
+      const evalBeat = this.currentBeat + offsetBeats;
+
+      // WAITING FOR START TILE
+      if (this.phase === 'waiting_start') {
+        const startTile = this.tiles[0];
+        if (!startTile) return;
+        // Allow tapping the START lane (or tapping directly on it)
+        if (lane === startTile.lane) {
+          this.phase = 'playing';
+          this._hitTile(startTile, 'PERFECT', layout.judgeY);
+          // Immediately trigger beat-0 accompaniment if present
+          this._scheduleAccomp();
+          this.lastFrameTs = performance.now();
+        }
+        return;
+      }
+
+      // PLAYING: Find earliest hittable pending tile in this lane
+      let candidate = null;
+      let candidateBottomY = 0;
+      let candidateTopY = 0;
+
+      for (const tile of this.tiles) {
+        if (tile.state !== 'pending' || tile.lane !== lane) continue;
+        const h = this._getTileHeight(tile, layout);
+        const bottomY = layout.judgeY - (tile.beat - this.currentBeat) * layout.pxPerBeat;
+        const topY = bottomY - h;
+
+        // If user clicked directly with mouse/touch, check generous tile bounds first
+        if (pointerY !== null) {
+          if (pointerY >= topY - 42 && pointerY <= bottomY + 56 && bottomY >= 40) {
+            candidate = tile;
+            candidateBottomY = bottomY;
+            candidateTopY = topY;
+            break;
+          }
+        }
+
+        // Standard Magic Tiles playable zone: tile is comfortably visible on screen!
+        if (bottomY >= layout.H * 0.14 && topY <= layout.H + 36) {
+          candidate = tile;
+          candidateBottomY = bottomY;
+          candidateTopY = topY;
+          break;
+        }
+
+        // Tiles are sorted by beat; if this one is still above screen, stop searching
+        if (bottomY < layout.H * 0.05) break;
+      }
+
+      if (!candidate) {
+        // MIS-TAP on empty lane!
+        if (this.noFailOverride) {
+          this.combo = 0;
+          window.MT.Audio.playFail();
+          return;
+        }
+        this._triggerFailWrongTap(lane, pointerY !== null ? pointerY : layout.judgeY - layout.tapTileH * 0.35);
+        return;
+      }
+
+      // Evaluate timing accuracy relative to sweet-spot Judgment Line
+      const bps = this.getBps();
+      const beatDiff = Math.abs(candidate.beat - evalBeat);
+      const msDiff = (beatDiff / bps) * 1000;
+      const pxDiff = Math.abs(candidateBottomY - layout.judgeY);
+
+      let judgment = 'COOL';
+      if (msDiff <= 92 || pxDiff <= 50) {
+        judgment = 'PERFECT';
+      } else if (msDiff <= 185 || pxDiff <= 108) {
+        judgment = 'GREAT';
+      }
+
+      const hitY = Math.max(candidateTopY + 18, Math.min(layout.H - 20, candidateBottomY - 12));
+      this._hitTile(candidate, judgment, hitY);
+    }
+
+    releaseLane(lane) {
+      this.laneDownCount[lane] = Math.max(0, (this.laneDownCount[lane] || 0) - 1);
+      if (this.laneDownCount[lane] > 0) return;
+
+      const held = this.activeHoldByLane[lane];
+      if (held && held.state === 'holding') {
+        held.state = 'hit';
+        held.hitVisualTime = this.visualTime;
+        if (held.voiceHandle) {
+          held.voiceHandle.release();
+          held.voiceHandle = null;
+        }
+        this.activeHoldByLane[lane] = null;
+      }
+    }
+
+    _releaseAllHolds() {
+      for (let l = 0; l < 4; l++) {
+        this.laneDownCount[l] = 0;
+        const held = this.activeHoldByLane[l];
+        if (held) {
+          if (held.voiceHandle) {
+            held.voiceHandle.release();
+            held.voiceHandle = null;
+          }
+          if (held.state === 'holding') {
+            held.state = 'hit';
+            held.hitVisualTime = this.visualTime;
+          }
+          this.activeHoldByLane[l] = null;
+        }
+      }
+    }
+
+    _hitTile(tile, judgment, hitY) {
+      const bps = this.getBps();
+      const durSec = tile.duration / bps;
+      const vel = judgment === 'PERFECT' ? 0.96 : judgment === 'GREAT' ? 0.84 : 0.72;
+
+      // Play tile melody note(s) immediately with zero latency!
+      const voiceHandle = window.MT.Audio.playMelody(tile.notes, {
+        voice: this.song.voice,
+        duration: Math.max(0.28, durSec),
+        velocity: tile.secondaryAudio ? vel * 0.45 : vel,
+        isHold: tile.isHold
+      });
+
+      // Scoring (authentic Magic Tiles 3 combo scaling!)
+      this.combo += 1;
+      if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+      let basePts = 1;
+      if (judgment === 'PERFECT') {
+        this.perfect += 1;
+        basePts = this.loopIndex >= 1 ? 5 : this.combo >= 25 ? 4 : 3;
+      } else if (judgment === 'GREAT') {
+        this.great += 1;
+        basePts = 2;
+      } else {
+        this.cool += 1;
+        basePts = 1;
+      }
+      this.score += basePts;
+      this.lastJudgment = judgment;
+      this.judgmentAge = 0;
+
+      const theme = this._getActiveTheme();
+      this.renderer.spawnHitBurst(tile.lane, hitY, judgment, theme.accent);
+
+      if (tile.isHold) {
+        tile.state = 'holding';
+        tile.holdProgress = 0.08;
+        tile.voiceHandle = voiceHandle;
+        this.activeHoldByLane[tile.lane] = tile;
+      } else {
+        tile.state = 'hit';
+        tile.hitVisualTime = this.visualTime;
+      }
+
+      this._emitHud(false, true);
+    }
+
+    _triggerFailWrongTap(lane, y) {
+      this._releaseAllHolds();
+      window.MT.Audio.playFail();
+      this.phase = 'failing';
+      this.failElapsed = 0;
+      this.missedCount += 1;
+      this.combo = 0;
+      this.errorTile = { lane, y, elapsed: 0 };
+      this.failRewindTargetBeat = null;
+    }
+
+    _triggerFailMissedTile(tile) {
+      this._releaseAllHolds();
+      window.MT.Audio.playFail();
+      tile.state = 'missed';
+      this.phase = 'failing';
+      this.failElapsed = 0;
+      this.missedCount += 1;
+      this.combo = 0;
+      this.errorTile = null;
+      // Smoothly rewind ~0.95 beats so the missed tile glides back up into clear view & blinks red!
+      this.failRewindTargetBeat = Math.max(0, tile.beat - 0.15);
+    }
+
+    // ==================== MAIN ANIMATION LOOP ====================
+    _frame(ts) {
+      const rawDt = (ts - this.lastFrameTs) / 1000;
+      this.lastFrameTs = ts;
+      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+      this.visualTime += dt;
+      this.judgmentAge += dt;
+
+      // Decay lane press glow smoothly
+      for (let l = 0; l < 4; l++) {
+        if (this.laneDownCount[l] > 0) {
+          this.lanePressGlow[l] = Math.min(1, this.lanePressGlow[l] + dt * 12);
+        } else {
+          this.lanePressGlow[l] = Math.max(0, this.lanePressGlow[l] - dt * 6.5);
+        }
+      }
+
+      if (this.phase === 'countdown') {
+        this._updateCountdown(dt);
+      } else if (this.phase === 'playing') {
+        this._updatePlaying(dt);
+      } else if (this.phase === 'failing') {
+        this._updateFailing(dt);
+      }
+
+      this.renderer.updateVfx(dt, this.starsEarned >= 3);
+      this._renderStage();
+    }
+
+    _updateCountdown(dt) {
+      this.countdownLeft -= dt;
+      const n = Math.ceil(this.countdownLeft / 0.72);
+      if (n !== this.countdownLastInt && n >= 1 && n <= 3) {
+        this.countdownLastInt = n;
+        this.countdownText = String(n);
+        window.MT.Audio.playTick(false);
+      }
+      if (this.countdownLeft <= 0) {
+        window.MT.Audio.playTick(true);
+        this.countdownText = '';
+        this.phase = 'playing';
+      }
+    }
+
+    _updatePlaying(dt) {
+      const bps = this.getBps();
+      this.currentBeat += bps * dt;
+
+      const layout = this.getLayout();
+
+      // 1. Schedule backing piano harmonies & EDM drums tightly on beat
+      this._scheduleAccomp();
+
+      // 2. Update active Hold tiles (continuous rising neon fill + sparkle + bonus ticks!)
+      for (let l = 0; l < 4; l++) {
+        const held = this.activeHoldByLane[l];
+        if (!held || held.state !== 'holding') continue;
+
+        const prog = (this.currentBeat - held.beat) / Math.max(0.25, held.visualDur);
+        held.holdProgress = Math.max(0.08, Math.min(1, prog));
+
+        // Emit rising sparkles at the rising contact edge
+        const h = this._getTileHeight(held, layout);
+        const bottomY = layout.judgeY - (held.beat - this.currentBeat) * layout.pxPerBeat;
+        const tipY = Math.max(40, Math.min(layout.H - 20, bottomY - h * held.holdProgress));
+        if (Math.random() < dt * 28) {
+          this.renderer.spawnHoldSparkle(l, tipY, this._getActiveTheme().accent);
+        }
+
+        // Award +1 hold tick every 0.45 beats sustained
+        const ticksExpected = Math.floor(held.holdProgress * Math.max(2, Math.round(held.visualDur * 2)));
+        if (ticksExpected > held.holdTicksAwarded) {
+          const gained = ticksExpected - held.holdTicksAwarded;
+          held.holdTicksAwarded = ticksExpected;
+          this.score += gained;
+          this.renderer.spawnFloatingBonus(l, tipY - 12, `+${gained}`);
+          this._emitHud(false, true);
+        }
+
+        if (held.holdProgress >= 1) {
+          held.state = 'hit';
+          held.hitVisualTime = this.visualTime;
+          this.score += 2;
+          this.renderer.spawnHitBurst(l, Math.max(60, bottomY - h), 'PERFECT', '#ffd447');
+          this.activeHoldByLane[l] = null;
+          this._emitHud(false, true);
+        }
+      }
+
+      // 3. Check for any unhit tile scrolling off the bottom of the screen!
+      for (const tile of this.tiles) {
+        if (tile.state !== 'pending') continue;
+        const h = this._getTileHeight(tile, layout);
+        const bottomY = layout.judgeY - (tile.beat - this.currentBeat) * layout.pxPerBeat;
+
+        // Miss when the tile's front edge drops clearly past the screen bottom
+        if (bottomY > layout.H + Math.min(layout.tapTileH * 0.48, h * 0.48)) {
+          if (this.noFailOverride) {
+            tile.state = 'hit';
+            tile.hitVisualTime = this.visualTime - 1;
+            this.missedCount += 1;
+            this.combo = 0;
+          } else {
+            this._triggerFailMissedTile(tile);
+            return;
+          }
+        }
+      }
+
+      // 4. Seamless Star 1/2/3 -> Crown 1/2/3 Endless Speed-Up Progression!
+      this._updateProgression();
+
+      // 5. Queue next endless loop ahead of time so scrolling NEVER has a gap!
+      if (this.currentBeat > this.nextLoopStartBeat - 14) {
+        this._appendNextLoop();
+      }
+
+      // 6. Prune ancient off-screen completed tiles to keep 120fps forever
+      if (this.tiles.length > 140) {
+        const pruneBeat = this.currentBeat - 12;
+        while (this.tiles.length > 60 && this.tiles[0].beat + this.tiles[0].duration < pruneBeat && this.tiles[0].state !== 'pending') {
+          this.tiles.shift();
+        }
+      }
+
+      this._emitHud(false, false);
+    }
+
+    _updateFailing(dt) {
+      this.failElapsed += dt;
+      if (this.errorTile) {
+        this.errorTile.elapsed += dt;
+      }
+      if (this.failRewindTargetBeat !== null) {
+        this.currentBeat += (this.failRewindTargetBeat - this.currentBeat) * Math.min(1, dt * 8);
+      }
+
+      if (this.failElapsed >= 0.92) {
+        // Offer 1 free Revive if player got at least a few notes in, else go to results!
+        if (!this.reviveUsed && this.score >= 8) {
+          this.phase = 'revive';
+          if (this.cb.onReviveOffer) this.cb.onReviveOffer();
+        } else {
+          this.finishToResults();
+        }
+      }
+    }
+
+    _scheduleAccomp() {
+      const bps = this.getBps();
+      const lookaheadBeats = 0.08 * bps;
+      while (this.accompCursor < this.accomp.length) {
+        const ev = this.accomp[this.accompCursor];
+        if (ev.beat > this.currentBeat + lookaheadBeats) break;
+        this.accompCursor++;
+        if (ev.beat < this.currentBeat - 0.6) continue; // skip stale
+
+        const delaySec = Math.max(0, (ev.beat - this.currentBeat) / bps);
+        const when = window.MT.Audio.getTime() + delaySec;
+        if (ev.drum) {
+          window.MT.Audio.playDrum(ev.drum, ev.vel ?? 0.72, when);
+        } else if (ev.notes) {
+          window.MT.Audio.playAccomp(ev.notes, {
+            when,
+            duration: (ev.duration || 1) / bps,
+            style: ev.style || this.song.accompStyle,
+            velocity: ev.vel ?? 0.44
+          });
+        }
+      }
+    }
+
+    _updateProgression() {
+      const loopLen = Math.max(16, this.loopTotalBeats);
+      // Stage 1 (0 -> loopLen): Stars 1, 2, 3
+      if (this.starsEarned < 3) {
+        const ratio = Math.max(0, Math.min(1, this.currentBeat / loopLen));
+        const targetStars = ratio >= 0.985 ? 3 : ratio >= 0.666 ? 2 : ratio >= 0.333 ? 1 : 0;
+        if (targetStars > this.starsEarned) {
+          this.starsEarned = targetStars;
+          window.MT.Audio.playStar();
+          this.renderer.spawnMilestoneConfetti(false);
+          if (this.starsEarned === 3) {
+            this.loopIndex = 1;
+            this.loopSpeedMult = 1.16;
+            const eff = this.getEffectiveSpeed();
+            if (eff > this.peakSpeed) this.peakSpeed = eff;
+            this.renderer.showBanner(
+              window.MT.t('crown_mode_banner'),
+              `${window.MT.t('speed_up_banner')} ${eff.toFixed(2)}x`,
+              '#ffd447'
+            );
+          }
+          this._emitHud(true);
+        }
+      } else {
+        // Stage 2+ (Endless Crown Mode): Crowns 1, 2, 3 across loop 1 (and speed keeps climbing every loop!)
+        const crownBeats = Math.max(0, this.currentBeat - this.loopTotalBeats);
+        const crownRatio = Math.min(1, crownBeats / (loopLen * 1.15));
+        const targetCrowns = crownRatio >= 0.98 ? 3 : crownRatio >= 0.66 ? 2 : crownRatio >= 0.33 ? 1 : 0;
+        if (targetCrowns > this.crownsEarned) {
+          this.crownsEarned = targetCrowns;
+          window.MT.Audio.playCrown();
+          this.renderer.spawnMilestoneConfetti(true);
+          this._emitHud(true);
+        }
+
+        // Smooth speed step-up when crossing loop 2, 3, 4...
+        const completedLoops = Math.floor(this.currentBeat / (loopLen + 1.5)) + 1;
+        if (completedLoops > this.loopIndex && completedLoops >= 2) {
+          this.loopIndex = completedLoops;
+          this.loopSpeedMult = Math.min(1.85, 1 + (this.loopIndex - 1) * 0.16);
+          const eff = this.getEffectiveSpeed();
+          if (eff > this.peakSpeed) this.peakSpeed = eff;
+          this.renderer.showBanner(
+            `${window.MT.t('speed_up_banner')} 🔥`,
+            `ENDLESS ${this.loopIndex} · ${eff.toFixed(2)}x`,
+            '#ff8a3d'
+          );
+          this._emitHud(true);
+        }
+      }
+    }
+
+    _appendNextLoop() {
+      const nextIdx = this.builtLoopCount++;
+      const built = window.MT.buildSongChart(this.song, nextIdx, this.nextLoopStartBeat);
+      this.tiles.push(...built.tiles);
+      this.accomp.push(...built.accomp);
+      this.nextLoopStartBeat += built.totalBeats + 1.5;
+    }
+
+    _getTileHeight(tile, layout) {
+      if (tile.isHold) {
+        return Math.max(layout.tapTileH * 1.28, tile.visualDur * layout.pxPerBeat);
+      }
+      return layout.tapTileH;
+    }
+
+    _getActiveTheme() {
+      const s = window.MT.Store.getSettings();
+      return window.MT.getTheme(s.theme, this.song ? this.song.theme : 'aurora');
+    }
+
+    _renderStage() {
+      const layout = this.getLayout();
+      const settings = window.MT.Store.getSettings();
+      const theme = this._getActiveTheme();
+      const tileStyle = window.MT.getTileStyle(settings.tileStyle);
+
+      const visibleTiles = [];
+      for (const tile of this.tiles) {
+        const h = this._getTileHeight(tile, layout);
+        const bottomY = layout.judgeY - (tile.beat - this.currentBeat) * layout.pxPerBeat;
+        const topY = bottomY - h;
+        if (bottomY < -60) break; // sorted ascending in beat
+        if (topY > layout.H + 80) continue;
+        visibleTiles.push({ tile, topY, bottomY, h });
+      }
+
+      this.renderer.render({
+        visualTime: this.visualTime,
+        phase: this.phase,
+        judgeY: layout.judgeY,
+        tapTileH: layout.tapTileH,
+        theme,
+        tileStyle,
+        visibleTiles,
+        lanePressGlow: this.lanePressGlow,
+        showKeyHints: settings.showKeyHints,
+        keyLabels: settings.keyLabels,
+        combo: this.combo,
+        lastJudgment: this.lastJudgment,
+        judgmentAge: this.judgmentAge,
+        errorTile: this.errorTile,
+        failElapsed: this.failElapsed,
+        countdownText: this.countdownText
+      });
+    }
+
+    _emitHud(forceMilestone, scorePop = false) {
+      if (!this.cb.onHudUpdate || !this.song) return;
+      const loopLen = Math.max(16, this.loopTotalBeats);
+      const isCrownStage = this.starsEarned >= 3;
+      let progress = 0;
+      if (!isCrownStage) {
+        progress = Math.max(0, Math.min(1, this.currentBeat / loopLen));
+      } else {
+        const crownBeats = Math.max(0, this.currentBeat - loopLen);
+        progress = Math.max(0, Math.min(1, crownBeats / (loopLen * 1.15)));
+      }
+      this.cb.onHudUpdate({
+        score: this.score,
+        scorePop,
+        progress,
+        isCrownStage,
+        stars: this.starsEarned,
+        crowns: this.crownsEarned,
+        speed: this.getEffectiveSpeed(),
+        noFail: this.noFailOverride,
+        songTitle: this.song.title,
+        forceMilestone
+      });
+    }
+  }
+
+  window.MT.GameEngine = GameEngine;
+})();

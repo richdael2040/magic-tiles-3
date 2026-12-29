@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Magic Tiles 3 — 매직 타일</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Ambient outer backdrop for desktop wide screens -->
+  <div id="ambient-bg" class="ambient-bg">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <!-- Main mobile-proportioned Magic Tiles stage -->
+  <div id="app-shell" class="app-shell">
+    <!-- ==================== LOBBY / HOME VIEW ==================== -->
+    <section id="view-lobby" class="view view-lobby active">
+      <!-- Top Header -->
+      <header class="lobby-header">
+        <div class="brand-lockup">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <defs>
+                <linearGradient id="logoGrad" x1="0" y1="0" x2="36" y2="36">
+                  <stop offset="0%" stop-color="#48e5ff" />
+                  <stop offset="55%" stop-color="#7c5cff" />
+                  <stop offset="100%" stop-color="#ff5cc8" />
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="32" height="32" rx="10" fill="url(#logoGrad)" />
+              <rect x="8" y="8" width="6" height="16" rx="2.2" fill="#0d1126" opacity="0.92" />
+              <rect x="15.5" y="13" width="6" height="15" rx="2.2" fill="#ffffff" />
+              <rect x="23" y="7" width="5.5" height="13" rx="2.2" fill="#0d1126" opacity="0.92" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">MAGIC TILES <span class="brand-num">3</span></span>
+            <span class="brand-sub" data-i18n="subtitle">피아노 리듬 게임</span>
+          </div>
+        </div>
+
+        <div class="header-stats">
+          <div class="stat-pill stat-stars" title="Stars">
+            <span class="stat-icon">★</span>
+            <span id="total-stars">0</span>
+          </div>
+          <div class="stat-pill stat-crowns" title="Crowns">
+            <span class="stat-icon">👑</span>
+            <span id="total-crowns">0</span>
+          </div>
+          <button id="btn-sound-quick" class="icon-btn" title="Mute / Unmute" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-open-settings" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+        </div>
+      </header>
+
+      <!-- Tab: Songs -->
+      <div id="tab-songs" class="lobby-tab active">
+        <!-- Featured Hero Card -->
+        <div id="featured-card" class="featured-card">
+          <div class="featured-glow"></div>
+          <div class="featured-badge" data-i18n="featured_badge">✨ 오늘의 추천 곡</div>
+          <div class="featured-body">
+            <div class="featured-info">
+              <h2 id="featured-title" class="featured-title">Canon in D</h2>
+              <p id="featured-artist" class="featured-artist">Johann Pachelbel · 108 BPM</p>
+              <div class="featured-meta">
+                <span id="featured-diff" class="diff-pill diff-normal">NORMAL</span>
+                <span id="featured-best" class="featured-best">BEST 0</span>
+              </div>
+            </div>
+            <button id="btn-featured-play" class="btn-play-hero">
+              <span class="play-tri">▶</span>
+              <span data-i18n="play">PLAY</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search + Genre Filter Bar -->
+        <div class="filter-bar">
+          <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input id="song-search" type="text" class="search-input" placeholder="곡 제목 또는 작곡가 검색..." data-i18n-placeholder="search_placeholder" />
+          </div>
+          <div id="genre-pills" class="genre-pills" role="tablist">
+            <button class="genre-pill active" data-genre="all" data-i18n="genre_all">전체</button>
+            <button class="genre-pill" data-genre="classic" data-i18n="genre_classic">클래식</button>
+            <button class="genre-pill" data-genre="edm" data-i18n="genre_edm">EDM / 팝</button>
+            <button class="genre-pill" data-genre="extreme" data-i18n="genre_extreme">익스트림</button>
+            <button class="genre-pill" data-genre="favorites" data-i18n="genre_favorites">♥ 즐겨찾기</button>
+          </div>
+        </div>
+
+        <!-- Song List -->
+        <div id="song-list" class="song-list"></div>
+      </div>
+
+      <!-- Tab: Challenge / Battle -->
+      <div id="tab-challenge" class="lobby-tab">
+        <div class="section-intro">
+          <h2 data-i18n="challenge_title">⚡ 챌린지 모드</h2>
+          <p data-i18n="challenge_desc">실력을 극한까지 시험하는 스페셜 모드에 도전하세요.</p>
+        </div>
+
+        <div class="challenge-cards">
+          <div class="challenge-card card-daily">
+            <div class="challenge-icon">🔥</div>
+            <div class="challenge-info">
+              <h3 data-i18n="challenge_speed_title">스피드 러시 (1.25x)</h3>
+              <p data-i18n="challenge_speed_desc">처음부터 빠른 속도로 시작하는 아드레날린 모드!</p>
+              <span class="challenge-tag" id="daily-song-label">Canon in D</span>
+            </div>
+            <button id="btn-challenge-speed" class="btn-play-pill" data-i18n="start_now">도전</button>
+          </div>
+
+          <div class="challenge-card card-random">
+            <div class="challenge-icon">🎲</div>
+            <div class="challenge-info">
+              <h3 data-i18n="challenge_random_title">랜덤 셔플 플레이</h3>
+              <p data-i18n="challenge_random_desc">라이브러리에서 무작위 곡을 즉시 연주합니다.</p>
+              <span class="challenge-tag" data-i18n="challenge_random_tag">12곡 전체 풀</span>
+            </div>
+            <button id="btn-challenge-random" class="btn-play-pill" data-i18n="start_now">도전</button>
+          </div>
+
+          <div class="challenge-card card-boss">
+            <div class="challenge-icon">👑</div>
+            <div class="challenge-info">
+              <h3 data-i18n="challenge_boss_title">마스터 보스 챌린지</h3>
+              <p data-i18n="challenge_boss_desc">왕벌의 비행 · 월광 3악장 · 라 캄파넬라 극한 도전</p>
+              <span class="challenge-tag">EXTREME ★★★★</span>
+            </div>
+            <button id="btn-challenge-boss" class="btn-play-pill" data-i18n="start_now">도전</button>
+          </div>
+
+          <div class="challenge-card card-zen">
+            <div class="challenge-icon">🎹</div>
+            <div class="challenge-info">
+              <h3 data-i18n="challenge_zen_title">프리 피아노 연습 (노페일)</h3>
+              <p data-i18n="challenge_zen_desc">틀려도 게임 오버 없이 끝까지 리듬을 익히세요.</p>
+              <span class="challenge-tag" data-i18n="challenge_zen_tag">NO-FAIL PRACTICE</span>
+            </div>
+            <button id="btn-challenge-zen" class="btn-play-pill" data-i18n="start_now">연습</button>
+          </div>
+        </div>
+
+        <div class="stats-summary-card">
+          <h3 data-i18n="my_records">📊 내 플레이 기록</h3>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-box-val" id="stat-plays">0</span>
+              <span class="stat-box-lbl" data-i18n="stat_plays">총 플레이</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-box-val" id="stat-perfects">0</span>
+              <span class="stat-box-lbl">PERFECT</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-box-val" id="stat-max-combo">0</span>
+              <span class="stat-box-lbl" data-i18n="stat_max_combo">최대 콤보</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-box-val" id="stat-cleared">0/12</span>
+              <span class="stat-box-lbl" data-i18n="stat_cleared">3★ 클리어</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Themes & Instruments -->
+      <div id="tab-themes" class="lobby-tab">
+        <div class="section-intro">
+          <h2 data-i18n="themes_title">🎨 테마 & 사운드</h2>
+          <p data-i18n="themes_desc">무대 배경, 타일 스타일, 피아노 음색을 취향대로 꾸며보세요.</p>
+        </div>
+
+        <div class="custom-group">
+          <h3 class="group-title" data-i18n="stage_theme">무대 배경 테마</h3>
+          <div id="theme-grid" class="theme-grid"></div>
+        </div>
+
+        <div class="custom-group">
+          <h3 class="group-title" data-i18n="tile_style">타일 스타일</h3>
+          <div id="tile-style-grid" class="chip-grid"></div>
+        </div>
+
+        <div class="custom-group">
+          <h3 class="group-title" data-i18n="instrument_voice">피아노 음색</h3>
+          <div id="instrument-grid" class="chip-grid"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-tab="songs">
+          <span class="nav-icon">🎵</span>
+          <span class="nav-label" data-i18n="nav_songs">노래</span>
+        </button>
+        <button class="nav-item" data-tab="challenge">
+          <span class="nav-icon">⚡</span>
+          <span class="nav-label" data-i18n="nav_challenge">챌린지</span>
+        </button>
+        <button class="nav-item" data-tab="themes">
+          <span class="nav-icon">🎨</span>
+          <span class="nav-label" data-i18n="nav_themes">테마</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- ==================== GAMEPLAY VIEW ==================== -->
+    <section id="view-game" class="view view-game">
+      <canvas id="game-canvas" class="game-canvas"></canvas>
+
+      <!-- Top Floating HUD -->
+      <div class="game-hud">
+        <div class="hud-row-top">
+          <button id="btn-pause" class="hud-pause-btn" aria-label="Pause">
+            <span></span><span></span>
+          </button>
+
+          <div class="hud-score-wrap">
+            <div id="hud-score" class="hud-score">0</div>
+            <div id="hud-mode-badge" class="hud-mode-badge hidden">NO-FAIL</div>
+          </div>
+
+          <div class="hud-right-info">
+            <span id="hud-speed" class="hud-speed-pill">1.0x</span>
+          </div>
+        </div>
+
+        <!-- Star / Crown Progress Bar -->
+        <div class="hud-progress-wrap">
+          <div class="progress-track">
+            <div id="progress-fill" class="progress-fill"></div>
+            <div class="milestone m-1" id="ms-1"><span class="ms-icon">★</span></div>
+            <div class="milestone m-2" id="ms-2"><span class="ms-icon">★</span></div>
+            <div class="milestone m-3" id="ms-3"><span class="ms-icon">★</span></div>
+          </div>
+          <div class="hud-song-mini">
+            <span id="hud-song-name">Canon in D</span>
+            <span id="hud-phase-label" class="hud-phase-label">STAGE 1</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="overlay-pause" class="game-overlay hidden">
+        <div class="overlay-card">
+          <h2 class="overlay-title" data-i18n="paused">일시 정지</h2>
+          <p id="pause-song-title" class="overlay-sub">Canon in D</p>
+          <div class="overlay-actions">
+            <button id="btn-resume" class="btn-primary-big" data-i18n="resume">계속하기</button>
+            <button id="btn-restart" class="btn-secondary-big" data-i18n="restart">다시 시작</button>
+            <button id="btn-quit" class="btn-ghost-big" data-i18n="back_to_songs">곡 목록으로</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Revive Overlay (Authentic Magic Tiles Continue Countdown!) -->
+      <div id="overlay-revive" class="game-overlay hidden">
+        <div class="overlay-card revive-card">
+          <div class="revive-ring-wrap">
+            <svg class="revive-svg" viewBox="0 0 100 100">
+              <circle class="revive-track" cx="50" cy="50" r="44"></circle>
+              <circle id="revive-progress" class="revive-prog" cx="50" cy="50" r="44"></circle>
+            </svg>
+            <div id="revive-count" class="revive-count">5</div>
+          </div>
+          <h2 class="overlay-title" data-i18n="revive_title">이어하기?</h2>
+          <p class="overlay-sub" data-i18n="revive_desc">한 번의 무료 부활로 최고 기록에 도전하세요!</p>
+          <div class="overlay-actions">
+            <button id="btn-revive-yes" class="btn-revive-big">
+              <span>💖</span>
+              <span data-i18n="revive_btn">무료 부활하기</span>
+            </button>
+            <button id="btn-revive-skip" class="btn-ghost-big" data-i18n="revive_skip">결과 보기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Overlay -->
+      <div id="overlay-results" class="game-overlay hidden">
+        <div class="overlay-card results-card">
+          <div id="result-new-best" class="new-best-ribbon hidden">✨ NEW BEST!</div>
+          <h2 id="result-song-title" class="result-song-title">Canon in D</h2>
+          <p id="result-song-artist" class="result-song-artist">Johann Pachelbel</p>
+
+          <!-- Stars & Crowns showcase -->
+          <div class="result-awards">
+            <div class="awards-row" id="result-stars-row">
+              <span class="award-star" data-idx="1">★</span>
+              <span class="award-star" data-idx="2">★</span>
+              <span class="award-star" data-idx="3">★</span>
+            </div>
+            <div class="awards-row awards-crowns hidden" id="result-crowns-row">
+              <span class="award-crown" data-idx="1">👑</span>
+              <span class="award-crown" data-idx="2">👑</span>
+              <span class="award-crown" data-idx="3">👑</span>
+            </div>
+          </div>
+
+          <div class="result-score-block">
+            <span class="result-score-label" data-i18n="final_score">최종 점수</span>
+            <div id="result-score" class="result-score">0</div>
+            <span id="result-best-line" class="result-best-line">BEST 0</span>
+          </div>
+
+          <div class="result-breakdown">
+            <div class="bd-item">
+              <span class="bd-val bd-perfect" id="res-perfect">0</span>
+              <span class="bd-lbl">PERFECT</span>
+            </div>
+            <div class="bd-item">
+              <span class="bd-val bd-great" id="res-great">0</span>
+              <span class="bd-lbl">GREAT</span>
+            </div>
+            <div class="bd-item">
+              <span class="bd-val bd-cool" id="res-cool">0</span>
+              <span class="bd-lbl">COOL</span>
+            </div>
+            <div class="bd-item">
+              <span class="bd-val" id="res-combo">0</span>
+              <span class="bd-lbl" data-i18n="max_combo">최대 콤보</span>
+            </div>
+            <div class="bd-item">
+              <span class="bd-val" id="res-acc">100%</span>
+              <span class="bd-lbl" data-i18n="accuracy">정확도</span>
+            </div>
+            <div class="bd-item">
+              <span class="bd-val" id="res-speed">1.0x</span>
+              <span class="bd-lbl" data-i18n="peak_speed">최고 속도</span>
+            </div>
+          </div>
+
+          <div class="results-btn-row">
+            <button id="btn-res-lobby" class="btn-secondary-big" data-i18n="song_list">곡 목록</button>
+            <button id="btn-res-retry" class="btn-primary-big" data-i18n="play_again">다시 하기</button>
+          </div>
+          <button id="btn-res-next" class="btn-next-song" data-i18n="next_song">다음 곡 플레이 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SETTINGS MODAL ==================== -->
+    <div id="modal-settings" class="modal-backdrop hidden">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2 data-i18n="settings_title">⚙ 설정</h2>
+          <button id="btn-close-settings" class="modal-close" aria-label="Close">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Language -->
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-name" data-i18n="setting_lang">언어 / Language</span>
+            </div>
+            <div class="segmented" id="seg-lang">
+              <button data-val="ko" class="active">한국어</button>
+              <button data-val="en">English</button>
+            </div>
+          </div>
+
+          <!-- Volume -->
+          <div class="setting-row setting-col">
+            <div class="setting-top">
+              <span class="setting-name" data-i18n="setting_master_vol">마스터 볼륨</span>
+              <span id="val-master-vol" class="setting-val">85%</span>
+            </div>
+            <input id="inp-master-vol" type="range" min="0" max="100" value="85" class="slider" />
+          </div>
+
+          <div class="setting-row setting-col">
+            <div class="setting-top">
+              <span class="setting-name" data-i18n="setting_bgm_vol">반주(BGM) 밸런스</span>
+              <span id="val-bgm-vol" class="setting-val">70%</span>
+            </div>
+            <input id="inp-bgm-vol" type="range" min="0" max="100" value="70" class="slider" />
+          </div>
+
+          <!-- Speed Preset -->
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-name" data-i18n="setting_speed">기본 속도</span>
+              <span class="setting-desc" data-i18n="setting_speed_desc">타일 낙하 속도 배율</span>
+            </div>
+            <div class="segmented" id="seg-speed">
+              <button data-val="0.85">0.85x</button>
+              <button data-val="1" class="active">1.0x</button>
+              <button data-val="1.2">1.2x</button>
+            </div>
+          </div>
+
+          <!-- Audio Offset -->
+          <div class="setting-row setting-col">
+            <div class="setting-top">
+              <span class="setting-name" data-i18n="setting_offset">판정 싱크 오프셋</span>
+              <span id="val-offset" class="setting-val">0 ms</span>
+            </div>
+            <input id="inp-offset" type="range" min="-120" max="120" step="5" value="0" class="slider" />
+          </div>
+
+          <!-- Keybindings -->
+          <div class="setting-row setting-col">
+            <div class="setting-top">
+              <span class="setting-name" data-i18n="setting_keys">키보드 조작 (4레인)</span>
+              <button id="btn-reset-keys" class="btn-tiny" data-i18n="reset">초기화</button>
+            </div>
+            <div id="keybind-row" class="keybind-row">
+              <button class="key-cap" data-lane="0">D</button>
+              <button class="key-cap" data-lane="1">F</button>
+              <button class="key-cap" data-lane="2">J</button>
+              <button class="key-cap" data-lane="3">K</button>
+            </div>
+            <span id="keybind-hint" class="setting-desc" data-i18n="setting_keys_desc">변경할 레인 키를 클릭한 뒤 원하는 키를 누르세요 (마우스/터치도 지원)</span>
+          </div>
+
+          <!-- Toggles -->
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-name" data-i18n="setting_key_hints">레인 키 힌트 표시</span>
+              <span class="setting-desc" data-i18n="setting_key_hints_desc">하단에 D F J K 키 가이드 표시</span>
+            </div>
+            <label class="switch">
+              <input id="chk-key-hints" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-name" data-i18n="setting_nofail">연습 모드 (No-Fail)</span>
+              <span class="setting-desc" data-i18n="setting_nofail_desc">실수해도 게임 오버 없이 계속 연주</span>
+            </div>
+            <label class="switch">
+              <input id="chk-nofail" type="checkbox" />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-name" data-i18n="setting_reverb">콘서트홀 리버브</span>
+              <span class="setting-desc" data-i18n="setting_reverb_desc">풍부한 그랜드 피아노 공간감</span>
+            </div>
+            <label class="switch">
+              <input id="chk-reverb" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <!-- Desktop keyboard hint strip outside frame -->
+  <div class="desktop-helper">
+    <span>🎹 <strong id="helper-keys">D · F · J · K</strong></span>
+    <span>·</span>
+    <span data-i18n="desktop_tip">키보드 또는 마우스/터치로 타일을 탭하세요 · ESC 일시정지</span>
+  </div>
+
+  <!-- Scripts loaded in clean dependency order (works both via file:// and HTTP) -->
+  <script src="js/i18n.js"></script>
+  <script src="js/themes.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/songs.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
