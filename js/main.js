@@ -7,7 +7,6 @@
     const engine = new window.MT.GameEngine(canvas, {
       onHudUpdate: (data) => ui && ui.onHudUpdate(data),
       onPause: () => ui && ui.onPause(),
-      onReviveOffer: () => ui && ui.onReviveOffer(),
       onResults: (summary) => ui && ui.onResults(summary)
     });
 
@@ -44,9 +43,23 @@
 
     // Auto-pause if user switches browser tabs during gameplay
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && engine.phase === 'playing') {
-        engine.pause();
-      }
+      if (document.hidden && engine.phase === 'playing') engine.pause();
+      if (!document.hidden) updateIfStale();
     });
+
+    // Browsers may keep showing an old copy of the page: look for a newer build and switch to it,
+    // never during a song and only once per build.
+    async function updateIfStale() {
+      if (!location.protocol.startsWith('http')) return;
+      try {
+        const html = await (await fetch(location.pathname, { cache: 'reload' })).text();
+        const latest = (html.match(/data-build="([^"]+)"/) || [])[1];
+        if (!latest || latest === document.documentElement.dataset.build) return;
+        if (engine.phase !== 'idle' || sessionStorage.getItem('mt_updated_to') === latest) return;
+        sessionStorage.setItem('mt_updated_to', latest);
+        location.reload();
+      } catch (e) {} // offline: keep playing what is loaded
+    }
+    updateIfStale();
   });
 })();

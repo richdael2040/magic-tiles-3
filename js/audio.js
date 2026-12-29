@@ -343,7 +343,9 @@ window.MT = window.MT || {};
         // Let quick notes ring on a little, as with the sustain pedal down
         return this._piano(midi, vel, hold ? dur + 0.15 : clamp(dur * 1.7, 0.5, 3), when, this.melodyBus);
       });
-      return { release: () => handles.forEach((h) => h.stop(0.11)) };
+      // As with the pedal down, a piano note rings on when the key is let go early
+      const synth = voice === 'rhodes' || voice === 'edm';
+      return { release: () => synth && handles.forEach((h) => h.stop(0.11)) };
     }
 
     _piano(midi, vel, dur, when, dest) {
@@ -655,14 +657,11 @@ window.MT = window.MT || {};
 
     // ==================== GAME SFX ====================
     /** The song stops dead and a fist lands on the low keys. */
-    playFail(cut = true) {
+    /** A soft, unpitched thud: the song goes on, so a wrong tap must not clash with it. */
+    playMiss() {
       const ctx = this.ensureContext();
       if (!ctx) return;
-      if (cut) this.cutMusic(0.05);
-      const t = ctx.currentTime + 0.005;
-      const loud = cut ? 0.72 : 0.38;
-      [37, 38, 43, 44, 49].forEach((m, i) => this._piano(m, loud, 0.5, t + i * 0.004, this.sfxBus));
-      this._drumTone(t, 110, 45, 0.06, 0.3 * loud, 0.22, 'sine', this.sfxBus);
+      this._drumTone(ctx.currentTime + 0.005, 110, 45, 0.06, 0.2, 0.16, 'sine', this.sfxBus);
     }
 
     _chime(notes, vel, gap) {

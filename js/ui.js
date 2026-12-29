@@ -23,8 +23,6 @@ window.MT = window.MT || {};
       this.currentRunOpts = {};
       this.currentSong = window.MT.SONGS[0];
       this.listeningLane = -1;
-      this.reviveTimer = null;
-      this.reviveRemaining = 5;
       this.toastTimer = null;
       this.hudCrownMode = false;
       this.themeArt = {};
@@ -125,11 +123,6 @@ window.MT = window.MT || {};
         this.launchSong(pick);
       });
 
-      $('btn-challenge-sudden').addEventListener('click', () => {
-        const pick = this.currentSong || window.MT.SONGS[0];
-        this.launchSong(pick, { gameOver: true });
-      });
-
       // Gameplay HUD & Overlays
       $('btn-pause').addEventListener('click', () => {
         window.MT.Audio.playUiClick();
@@ -156,20 +149,6 @@ window.MT = window.MT || {};
         }
         // The song never ends by itself, so this is where a run gets its results and is saved
         $('overlay-pause').classList.add('hidden');
-        this.engine.finishToResults();
-      });
-
-      // Revive overlay buttons
-      $('btn-revive-yes').addEventListener('click', () => {
-        this._clearReviveTimer();
-        $('overlay-revive').classList.add('hidden');
-        window.MT.Audio.playStar();
-        this.engine.revive();
-      });
-
-      $('btn-revive-skip').addEventListener('click', () => {
-        this._clearReviveTimer();
-        $('overlay-revive').classList.add('hidden');
         this.engine.finishToResults();
       });
 
@@ -243,9 +222,6 @@ window.MT = window.MT || {};
       // Toggles
       $('chk-key-hints').addEventListener('change', (e) => {
         window.MT.Store.updateSettings({ showKeyHints: e.target.checked });
-      });
-      $('chk-gameover').addEventListener('change', (e) => {
-        window.MT.Store.updateSettings({ gameOver: e.target.checked });
       });
       $('chk-reverb').addEventListener('change', (e) => {
         window.MT.Store.updateSettings({ reverb: e.target.checked });
@@ -351,8 +327,8 @@ window.MT = window.MT || {};
       $('inp-offset').value = s.offsetMs;
       $('val-offset').textContent = `${s.offsetMs > 0 ? '+' : ''}${s.offsetMs} ms`;
       $('chk-key-hints').checked = !!s.showKeyHints;
-      $('chk-gameover').checked = !!s.gameOver;
       $('chk-reverb').checked = !!s.reverb;
+      $('app-version').textContent = `${window.MT.t('version')} ${document.documentElement.dataset.build}`;
       this.syncKeybindCaps();
     }
 
@@ -595,7 +571,6 @@ window.MT = window.MT || {};
       window.MT.Audio.stopPreview();
       if (document.activeElement) document.activeElement.blur(); // a focused field would swallow the lane keys
       $('overlay-pause').classList.add('hidden');
-      $('overlay-revive').classList.add('hidden');
       $('overlay-results').classList.add('hidden');
 
       $('view-lobby').classList.remove('active');
@@ -626,11 +601,9 @@ window.MT = window.MT || {};
     }
 
     returnToLobby() {
-      this._clearReviveTimer();
       this.launchToken++;
       this.engine.stop();
       $('overlay-pause').classList.add('hidden');
-      $('overlay-revive').classList.add('hidden');
       $('overlay-results').classList.add('hidden');
       $('view-game').classList.remove('active');
       $('view-lobby').classList.add('active');
@@ -652,7 +625,6 @@ window.MT = window.MT || {};
         dp.textContent = data.diffBadge;
         dp.className = `hud-diff ${data.diffBadge.toLowerCase()}`;
       }
-      $('hud-mode-badge').classList.toggle('hidden', !data.gameOverOn);
       $('progress-fill').style.width = `${(data.progress * 100).toFixed(1)}%`;
 
       if (data.forceMilestone || data.isCrownStage !== this.hudCrownMode) {
@@ -677,38 +649,6 @@ window.MT = window.MT || {};
     onPause() {
       $('btn-quit').textContent = window.MT.t(this.engine.score > 0 ? 'finish_song' : 'back_to_songs');
       $('overlay-pause').classList.remove('hidden');
-    }
-
-    onReviveOffer() {
-      $('overlay-revive').classList.remove('hidden');
-      this._clearReviveTimer();
-      const totalMs = 5000;
-      const startTs = performance.now();
-      const ring = $('revive-progress');
-      const countEl = $('revive-count');
-      const circ = 276.46;
-      ring.style.strokeDashoffset = '0';
-      countEl.textContent = '5';
-
-      this.reviveTimer = setInterval(() => {
-        const elapsed = performance.now() - startTs;
-        const leftMs = Math.max(0, totalMs - elapsed);
-        const frac = leftMs / totalMs;
-        ring.style.strokeDashoffset = String(circ * (1 - frac));
-        countEl.textContent = String(Math.max(1, Math.ceil(leftMs / 1000)));
-        if (leftMs <= 0) {
-          this._clearReviveTimer();
-          $('overlay-revive').classList.add('hidden');
-          this.engine.finishToResults();
-        }
-      }, 50);
-    }
-
-    _clearReviveTimer() {
-      if (this.reviveTimer) {
-        clearInterval(this.reviveTimer);
-        this.reviveTimer = null;
-      }
     }
 
     onResults(summary) {

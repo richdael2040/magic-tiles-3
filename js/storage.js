@@ -16,7 +16,6 @@ window.MT = window.MT || {};
       keys: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'],
       keyLabels: ['D', 'F', 'J', 'K'],
       showKeyHints: true,
-      gameOver: false, // true = the original rule, one mistake ends the run
       reverb: true,
       theme: 'auto',
       tileStyle: 'classic',

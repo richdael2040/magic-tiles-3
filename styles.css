@@ -376,7 +376,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .milestone.reached .i { animation: earn 0.5s var(--spring); }
 @keyframes earn { 0% { transform: scale(0.4) rotate(-40deg); } 55% { transform: scale(1.75); } }
 .hud-song { display: flex; justify-content: space-between; margin: 1px 4px 0; font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 5px rgba(5, 5, 25, 0.8); }
-.hud-mode-badge { color: var(--miss); }
 
 .game-loading { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--bg); font-size: 15px; font-weight: 700; }
 .game-loading .eq { height: 36px; gap: 5px; }
@@ -408,14 +407,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 .btn-soft { background: var(--panel-2); }
 .btn-ghost { color: var(--muted); height: 44px; }
 
-.revive-ring { position: relative; width: 116px; height: 116px; margin: 0 auto 14px; }
-.revive-ring > svg:first-child { width: 100%; height: 100%; transform: rotate(-90deg); }
-.revive-track, .revive-prog { fill: none; stroke-width: 6; }
-.revive-track { stroke: rgba(255, 255, 255, 0.12); }
-.revive-prog { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 276.46; stroke-dashoffset: 0; }
-.revive-heart { position: absolute; inset: 25px; width: 66px; height: 66px; color: var(--accent); animation: beat 0.9s ease-in-out infinite; }
-@keyframes beat { 0%, 60%, 100% { transform: scale(1); } 20% { transform: scale(1.12); } }
-.revive-count { position: absolute; inset: 0 0 5px; display: grid; place-items: center; font-size: 30px; font-weight: 900; }
 
 /* Results */
 .results-card { max-width: 380px; padding: 0 18px 18px; overflow: hidden; }
@@ -497,3 +488,5 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+.app-version { padding: 14px 0 2px; text-align: center; font-size: 12px; color: var(--muted); }

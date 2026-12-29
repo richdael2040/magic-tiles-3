@@ -513,14 +513,6 @@ window.MT = window.MT || {};
       if (this.banner) this._banner(c, W, H);
       if (state.phase === 'countdown' && state.countdownText) this._countdown(c, W, H, state);
 
-      if (state.phase === 'failing' || state.phase === 'revive') {
-        const a = Math.max(0.12, 0.42 - state.failElapsed * 0.4);
-        const v = c.createRadialGradient(W / 2, H / 2, H * 0.22, W / 2, H / 2, H * 0.7);
-        v.addColorStop(0, 'rgba(255,20,60,0)');
-        v.addColorStop(1, `rgba(200,8,48,${a * 1.6})`);
-        c.fillStyle = v;
-        c.fillRect(0, 0, W, H);
-      }
       if (this.flash > 0) {
         c.fillStyle = `rgba(255,248,220,${this.flash * this.flash * 0.45})`;
         c.fillRect(0, 0, W, H);
@@ -632,12 +624,7 @@ window.MT = window.MT || {};
       const blit = (kind) => c.drawImage(this._tile(kind, w, h, style, accent), x - PAD, topY - PAD, w + PAD * 2, H + PAD * 2);
 
       if (tile.state === 'missed') {
-        if (Math.floor(state.failElapsed * 11) % 2 === 0) blit('miss');
-        else {
-          c.globalAlpha = 0.3;
-          blit('miss');
-          c.globalAlpha = 1;
-        }
+        blit('miss');
         return;
       }
 

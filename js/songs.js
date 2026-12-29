@@ -1007,13 +1007,20 @@ window.MT = window.MT || {};
     // Without drums the left hand belongs to the tile it sits under and starts when that tile is
     // tapped, so both hands always land together. With drums the backing stays on the clock.
     const accomp = raw.accomp
-      .map((ev) => Object.assign({}, ev, { beat: ev.beat + beatOffset, tileBeat: null }))
+      .map((ev) => Object.assign({}, ev, { beat: ev.beat + beatOffset, tileBeat: null, tileFrac: 0 }))
       .sort((a, b) => a.beat - b.beat);
     if (!accomp.some((ev) => ev.drum)) {
       let k = -1;
       for (const ev of accomp) {
         while (k + 1 < tiles.length && tiles[k + 1].beat <= ev.beat + 0.001) k++;
-        if (k >= 0) ev.tileBeat = tiles[k].beat;
+        if (k < 0) {
+          ev.tileFrac = 1; // a pickup before the first tile keeps the player's usual timing
+          continue;
+        }
+        const from = tiles[k].beat;
+        const to = k + 1 < tiles.length ? tiles[k + 1].beat : beatOffset + raw.totalBeats + 2;
+        ev.tileBeat = from;
+        ev.tileFrac = (ev.beat - from) / (to - from); // 0 = with this tile, towards 1 = at the next
       }
     }
 
