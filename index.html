@@ -81,6 +81,20 @@
           </div>
         </div>
 
+        <!-- Difficulty Selector Bar (Easy / Normal / Hard / Master) -->
+        <div class="diff-selector-card">
+          <div class="diff-selector-top">
+            <span class="diff-selector-label" data-i18n="diff_label">난이도</span>
+            <span id="diff-mode-desc" class="diff-selector-desc">1.0x 기본 속도 · 오리지널 매직 타일 밸런스</span>
+          </div>
+          <div id="diff-mode-bar" class="diff-mode-bar" role="radiogroup">
+            <button class="diff-btn diff-btn-easy" data-diff="easy" data-i18n="diff_easy">쉬움</button>
+            <button class="diff-btn diff-btn-normal active" data-diff="normal" data-i18n="diff_normal">보통</button>
+            <button class="diff-btn diff-btn-hard" data-diff="hard" data-i18n="diff_hard">어려움</button>
+            <button class="diff-btn diff-btn-master" data-diff="master" data-i18n="diff_master">마스터</button>
+          </div>
+        </div>
+
         <!-- Search + Genre Filter Bar -->
         <div class="filter-bar">
           <div class="search-wrap">
@@ -229,6 +243,7 @@
           </div>
 
           <div class="hud-right-info">
+            <span id="hud-diff-pill" class="hud-diff-pill">NORMAL</span>
             <span id="hud-speed" class="hud-speed-pill">1.0x</span>
           </div>
         </div>

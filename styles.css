@@ -389,6 +389,91 @@ html, body {
   font-size: 11px;
 }
 
+/* ==================== DIFFICULTY SELECTOR BAR ==================== */
+.diff-selector-card {
+  border-radius: 16px;
+  padding: 9px 11px 10px;
+  margin-bottom: 10px;
+  background: rgba(11, 17, 44, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
+}
+
+.diff-selector-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.diff-selector-label {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.diff-selector-desc {
+  font-size: 10.5px;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.diff-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.diff-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(235, 244, 255, 0.78);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 7px 4px;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.diff-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.diff-btn-easy.active {
+  background: linear-gradient(135deg, #34d399, #10b981);
+  color: #052e20;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(52, 211, 153, 0.42);
+}
+
+.diff-btn-normal.active {
+  background: linear-gradient(135deg, #48e5ff, #3b82f6);
+  color: #07132c;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(72, 229, 255, 0.42);
+}
+
+.diff-btn-hard.active {
+  background: linear-gradient(135deg, #fbbf24, #f97316);
+  color: #2b1200;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.45);
+}
+
+.diff-btn-master.active {
+  background: linear-gradient(135deg, #fb7185, #e11d48);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(244, 63, 94, 0.5);
+}
+
 /* ==================== SEARCH & FILTERS ==================== */
 .filter-bar {
   display: flex;
@@ -958,7 +1043,7 @@ html, body {
 
 .hud-row-top {
   display: grid;
-  grid-template-columns: 56px 1fr 56px;
+  grid-template-columns: 78px 1fr 78px;
   align-items: center;
 }
 
@@ -1026,13 +1111,31 @@ html, body {
 
 .hud-right-info {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
 }
 
+.hud-diff-pill {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(72, 229, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.hud-diff-pill.easy { background: rgba(52, 211, 153, 0.35); color: #d1fae5; }
+.hud-diff-pill.normal { background: rgba(56, 189, 248, 0.35); color: #e0f2fe; }
+.hud-diff-pill.hard { background: rgba(251, 146, 60, 0.38); color: #ffedd5; }
+.hud-diff-pill.master { background: rgba(244, 63, 94, 0.44); color: #ffe4e6; }
+
 .hud-speed-pill {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 999px;
   background: rgba(10, 16, 42, 0.46);
   border: 1px solid rgba(255, 255, 255, 0.22);

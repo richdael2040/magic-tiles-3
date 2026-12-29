@@ -97,7 +97,10 @@ window.MT = window.MT || {};
       this.renderer.resetVfx();
 
       const settings = window.MT.Store.getSettings();
-      this.baseSpeedMult = options.speedMult || settings.baseSpeed || 1.0;
+      const diffId = options.difficultyMode || settings.difficultyMode || 'normal';
+      this.diffMode = window.MT.getDifficultyMode(diffId);
+      const userBaseSpeed = options.speedMult || settings.baseSpeed || 1.0;
+      this.baseSpeedMult = userBaseSpeed * this.diffMode.speedMult;
       this.noFailOverride = options.noFail !== undefined ? options.noFail : !!settings.noFail;
       this.loopSpeedMult = 1.0;
       this.peakSpeed = this.getEffectiveSpeed();
@@ -128,13 +131,13 @@ window.MT = window.MT || {};
       this.failElapsed = 0;
       this.failRewindTargetBeat = null;
 
-      // Build Loop 0 chart
-      const built = window.MT.buildSongChart(song, 0, 0);
+      // Build Loop 0 chart with selected difficulty mode
+      const built = window.MT.buildSongChart(song, 0, 0, this.diffMode.id);
       this.tiles = built.tiles;
       this.accomp = built.accomp;
       this.accompCursor = 0;
       this.loopTotalBeats = built.totalBeats;
-      this.nextLoopStartBeat = built.totalBeats + 1.5;
+      this.nextLoopStartBeat = built.totalBeats + 2.0;
 
       // Mark the very first tile as the iconic glowing START tile!
       if (this.tiles.length > 0) {
@@ -366,9 +369,10 @@ window.MT = window.MT || {};
       const pxDiff = Math.abs(candidateBottomY - layout.judgeY);
 
       let judgment = 'COOL';
-      if (msDiff <= 118 || pxDiff <= 68) {
+      const dm = this.diffMode || window.MT.getDifficultyMode('normal');
+      if (msDiff <= dm.perfectMs || pxDiff <= dm.perfectPx) {
         judgment = 'PERFECT';
-      } else if (msDiff <= 235 || pxDiff <= 135) {
+      } else if (msDiff <= dm.greatMs || pxDiff <= dm.greatPx) {
         judgment = 'GREAT';
       }
 
@@ -666,8 +670,9 @@ window.MT = window.MT || {};
           window.MT.Audio.playStar();
           this.renderer.spawnMilestoneConfetti(false);
           if (this.starsEarned === 3) {
+            const step = (this.diffMode && this.diffMode.crownStep) || 0.15;
             this.loopIndex = 1;
-            this.loopSpeedMult = 1.16;
+            this.loopSpeedMult = 1 + step;
             const eff = this.getEffectiveSpeed();
             if (eff > this.peakSpeed) this.peakSpeed = eff;
             this.renderer.showBanner(
@@ -691,10 +696,11 @@ window.MT = window.MT || {};
         }
 
         // Smooth speed step-up when crossing loop 2, 3, 4...
-        const completedLoops = Math.floor(this.currentBeat / (loopLen + 1.5)) + 1;
+        const completedLoops = Math.floor(this.currentBeat / (loopLen + 2.0)) + 1;
         if (completedLoops > this.loopIndex && completedLoops >= 2) {
+          const step = (this.diffMode && this.diffMode.crownStep) || 0.15;
           this.loopIndex = completedLoops;
-          this.loopSpeedMult = Math.min(1.85, 1 + (this.loopIndex - 1) * 0.16);
+          this.loopSpeedMult = Math.min(1.9, 1 + (this.loopIndex - 1) * step);
           const eff = this.getEffectiveSpeed();
           if (eff > this.peakSpeed) this.peakSpeed = eff;
           this.renderer.showBanner(
@@ -709,10 +715,10 @@ window.MT = window.MT || {};
 
     _appendNextLoop() {
       const nextIdx = this.builtLoopCount++;
-      const built = window.MT.buildSongChart(this.song, nextIdx, this.nextLoopStartBeat);
+      const built = window.MT.buildSongChart(this.song, nextIdx, this.nextLoopStartBeat, this.diffMode ? this.diffMode.id : 'normal');
       this.tiles.push(...built.tiles);
       this.accomp.push(...built.accomp);
-      this.nextLoopStartBeat += built.totalBeats + 1.5;
+      this.nextLoopStartBeat += built.totalBeats + 2.0;
     }
 
     _getTileHeight(tile, layout) {
@@ -782,6 +788,7 @@ window.MT = window.MT || {};
         stars: this.starsEarned,
         crowns: this.crownsEarned,
         speed: this.getEffectiveSpeed(),
+        diffBadge: this.diffMode ? this.diffMode.badge : 'NORMAL',
         noFail: this.noFailOverride,
         songTitle: this.song.title,
         forceMilestone

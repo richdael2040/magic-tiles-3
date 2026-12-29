@@ -10,6 +10,7 @@ window.MT = window.MT || {};
       masterVol: 0.85,
       bgmVol: 0.7,
       muted: false,
+      difficultyMode: 'normal',
       baseSpeed: 1,
       offsetMs: 0,
       keys: ['KeyD', 'KeyF', 'KeyJ', 'KeyK'],

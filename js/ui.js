@@ -73,6 +73,16 @@ window.MT = window.MT || {};
         this.launchSong(featured);
       });
 
+      // Difficulty selector bar in lobby
+      $('diff-mode-bar').querySelectorAll('.diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          window.MT.Audio.playUiClick();
+          const mode = btn.dataset.diff;
+          window.MT.Store.updateSettings({ difficultyMode: mode });
+          this.syncDifficultyUI();
+        });
+      });
+
       // Search & Genre filters
       $('song-search').addEventListener('input', (e) => {
         this.searchQuery = e.target.value.trim().toLowerCase();
@@ -280,11 +290,20 @@ window.MT = window.MT || {};
     renderAllLobby() {
       this.syncMuteButton();
       this.syncHelperKeys();
+      this.syncDifficultyUI();
       this.renderHeaderStats();
       this.renderFeaturedCard();
       this.renderSongList();
       this.renderStats();
       this.renderCustomizers();
+    }
+
+    syncDifficultyUI() {
+      const mode = window.MT.Store.getSettings().difficultyMode || 'normal';
+      $('diff-mode-bar').querySelectorAll('.diff-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.diff === mode);
+      });
+      $('diff-mode-desc').textContent = window.MT.t(`diff_desc_${mode}`);
     }
 
     applyLanguage() {
@@ -577,6 +596,11 @@ window.MT = window.MT || {};
       }
 
       $('hud-speed').textContent = `${data.speed.toFixed(data.speed % 1 === 0 ? 1 : 2)}x`;
+      if (data.diffBadge) {
+        const dp = $('hud-diff-pill');
+        dp.textContent = data.diffBadge;
+        dp.className = `hud-diff-pill ${data.diffBadge.toLowerCase()}`;
+      }
       $('hud-mode-badge').classList.toggle('hidden', !data.noFail);
       $('progress-fill').style.width = `${Math.round(data.progress * 100)}%`;
 

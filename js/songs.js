@@ -55,22 +55,24 @@ window.MT = window.MT || {};
         const steps = Math.max(1, Math.round(dur * 2));
         for (let i = 0; i < steps; i++) {
           const n = notes[i % notes.length];
-          out.push({ beat: beat + i * 0.5, duration: 0.7, notes: [n], style, vel: vel * (i === 0 ? 1.15 : 0.85) });
+          const nd = i === steps - 1 ? 0.44 : 0.62;
+          out.push({ beat: beat + i * 0.5, duration: nd, notes: [n], style, vel: vel * (i === 0 ? 1.15 : 0.85) });
         }
       } else if (pattern === 'alberti') {
         // Low - High - Mid - High classic piano accompaniment
         const pat = notes.length >= 3 ? [notes[0], notes[2], notes[1], notes[2]] : [notes[0], notes[notes.length - 1]];
         const steps = Math.max(1, Math.round(dur * 2));
         for (let i = 0; i < steps; i++) {
-          out.push({ beat: beat + i * 0.5, duration: 0.55, notes: [pat[i % pat.length]], style, vel: vel * (i % 4 === 0 ? 1.1 : 0.82) });
+          const nd = i === steps - 1 ? 0.44 : 0.52;
+          out.push({ beat: beat + i * 0.5, duration: nd, notes: [pat[i % pat.length]], style, vel: vel * (i % 4 === 0 ? 1.1 : 0.82) });
         }
       } else if (pattern === 'waltz') {
-        // Beat 0: bass, Beat 1 & 2: upper chord
+        // Beat 0: bass, Beat 1 & 2: upper chord (strictly bounded within chord duration)
         const bass = [notes[0]];
         const upper = notes.length > 1 ? notes.slice(1) : notes;
-        out.push({ beat, duration: 1.0, notes: bass, style, vel: vel * 1.15 });
-        if (dur >= 2) out.push({ beat: beat + 1, duration: 0.75, notes: upper, style, vel: vel * 0.8 });
-        if (dur >= 3) out.push({ beat: beat + 2, duration: 0.75, notes: upper, style, vel: vel * 0.75 });
+        out.push({ beat, duration: Math.min(0.92, dur), notes: bass, style, vel: vel * 1.15 });
+        if (dur >= 2) out.push({ beat: beat + 1, duration: 0.72, notes: upper, style, vel: vel * 0.8 });
+        if (dur >= 3) out.push({ beat: beat + 2, duration: 0.72, notes: upper, style, vel: vel * 0.75 });
       } else if (pattern === 'march') {
         const bass = [notes[0]];
         const upper = notes.length > 1 ? notes.slice(1) : notes;
@@ -78,7 +80,7 @@ window.MT = window.MT || {};
         for (let i = 0; i < steps; i++) {
           out.push({
             beat: beat + i * 0.5,
-            duration: 0.42,
+            duration: 0.4,
             notes: i % 2 === 0 ? bass : upper,
             style,
             vel: vel * (i % 2 === 0 ? 1.15 : 0.85)
@@ -87,10 +89,16 @@ window.MT = window.MT || {};
       } else if (pattern === 'pulse8') {
         const steps = Math.max(1, Math.round(dur * 2));
         for (let i = 0; i < steps; i++) {
-          out.push({ beat: beat + i * 0.5, duration: 0.48, notes: i === 0 ? notes : [notes[0]], style, vel: vel * (i === 0 ? 1.1 : 0.72) });
+          out.push({ beat: beat + i * 0.5, duration: 0.44, notes: i === 0 ? notes : [notes[0]], style, vel: vel * (i === 0 ? 1.1 : 0.72) });
+        }
+      } else if (pattern === 'elise') {
+        // Authentic Beethoven Für Elise 3-note left-hand arpeggio during beats 0..1.5, resting for RH answer
+        const pat = notes.slice(0, 3);
+        for (let i = 0; i < pat.length && i * 0.5 < dur; i++) {
+          out.push({ beat: beat + i * 0.5, duration: 0.46, notes: [pat[i]], style, vel: vel * (i === 0 ? 1.12 : 0.86) });
         }
       } else if (pattern === 'edm_drop') {
-        out.push({ beat, duration: dur, notes, style: 'edm', vel: vel * 1.05 });
+        out.push({ beat, duration: Math.max(0.5, dur - 0.08), notes, style: 'edm', vel: vel * 1.05 });
       }
       beat += dur;
     }
@@ -185,33 +193,34 @@ window.MT = window.MT || {};
 
   // 2. Canon in D (Pachelbel) — THE quintessential Magic Tiles 3 masterpiece
   function songCanon() {
-    // Section A: Graceful lyrical holds
+    // Section A (16 beats): Iconic descending lyrical theme over D - A - Bm - F#m - G - D - G - A
     const secA = [
       ['F#5', 2, 'h'], ['E5', 2, 'h'], ['D5', 2, 'h'], ['C#5', 2, 'h'],
       ['B4', 2, 'h'], ['A4', 2, 'h'], ['B4', 2, 'h'], ['C#5', 2, 'h']
     ];
-    // Section B: Classic quarter-note melody blooming
+    // Section B (16 beats): Quarter-note blooming theme (100% faithful Pachelbel harmonies)
     const secB = [
-      ['D5', 1], ['F#5', 1], ['A5', 1], ['G5', 1], ['F#5', 1], ['D5', 1], ['F#5', 1], ['E5', 1],
-      ['D5', 1], ['B4', 1], ['D5', 1], ['A5', 1], ['G5', 1], ['B5', 1], ['A5', 1], ['G5', 1]
+      ['D5', 1], ['F#5', 1], ['A5', 1], ['E5', 1], ['F#5', 1], ['D5', 1], ['C#5', 1], ['A4', 1],
+      ['B4', 1], ['D5', 1], ['F#5', 1], ['A5', 1], ['G5', 1], ['B5', 1], ['A5', 1], ['E5', 1]
     ];
-    // Section C: Flowing 8th-note phrasing
+    // Section C (16 beats): World-famous Pachelbel 8th-note melody!
     const secC = [
-      ['F#5', 0.5], ['D5', 0.5], ['E5', 0.5], ['F#5', 0.5], ['E5', 0.5], ['C#5', 0.5], ['D5', 0.5], ['E5', 0.5],
-      ['D5', 0.5], ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['A4', 0.5], ['C#5', 0.5], ['E5', 0.5], ['F#5', 0.5],
-      ['G5', 0.5], ['F#5', 0.5], ['E5', 0.5], ['D5', 0.5], ['F#5', 0.5], ['E5', 0.5], ['D5', 0.5], ['C#5', 0.5],
-      ['B4', 0.5], ['D5', 0.5], ['G5', 0.5], ['F#5', 0.5], ['E5', 0.5], ['G5', 0.5], ['F#5', 0.5], ['E5', 0.5]
+      ['F#5', 1], ['D5', 0.5], ['E5', 0.5], ['E5', 1], ['C#5', 0.5], ['E5', 0.5],
+      ['D5', 1], ['B4', 0.5], ['D5', 0.5], ['C#5', 1], ['A4', 0.5], ['C#5', 0.5],
+      ['B4', 0.5], ['D5', 0.5], ['G5', 0.5], ['B4', 0.5], ['A4', 0.5], ['D5', 0.5], ['F#5', 0.5], ['A5', 0.5],
+      ['G5', 0.5], ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['A5', 0.5], ['E5', 0.5], ['C#5', 0.5], ['E5', 0.5]
     ];
-    // Section D: Iconic rapid 16th-note baroque cascade + double chords!
+    // Section D (18 beats): Sparkling baroque climax resolving cleanly onto D major!
     const secD = [
-      [['D5', 'F#5'], 0.5, 'd'], ['E5', 0.25], ['F#5', 0.25], ['A5', 0.5], ['G5', 0.25], ['F#5', 0.25],
-      ['E5', 0.25], ['D5', 0.25], ['E5', 0.25], ['F#5', 0.25], ['E5', 0.5], ['C#5', 0.5],
-      [['B4', 'D5'], 0.5, 'd'], ['C#5', 0.25], ['D5', 0.25], ['F#5', 0.5], ['E5', 0.25], ['D5', 0.25],
-      ['C#5', 0.25], ['B4', 0.25], ['A4', 0.25], ['B4', 0.25], ['C#5', 0.5], ['A4', 0.5],
-      [['G4', 'B4'], 0.5, 'd'], ['A4', 0.25], ['B4', 0.25], ['D5', 0.5], ['C#5', 0.25], ['B4', 0.25],
-      ['A4', 0.25], ['D5', 0.25], ['F#5', 0.25], ['A5', 0.25], ['G5', 0.5], ['F#5', 0.5],
+      [['D5', 'F#5'], 0.5, 'd'], ['E5', 0.5], ['F#5', 0.5], ['A5', 0.5],
+      ['E5', 0.5], ['A5', 0.5], ['G5', 0.5], ['E5', 0.5],
+      [['B4', 'D5'], 0.5, 'd'], ['C#5', 0.5], ['D5', 0.5], ['F#5', 0.5],
+      ['C#5', 0.5], ['F#5', 0.5], ['E5', 0.5], ['C#5', 0.5],
+      [['G4', 'B4'], 0.5, 'd'], ['A4', 0.5], ['B4', 0.5], ['D5', 0.5],
+      ['A4', 0.5], ['D5', 0.5], ['F#5', 0.5], ['A5', 0.5],
       ['G5', 0.25], ['A5', 0.25], ['B5', 0.25], ['G5', 0.25], ['A5', 0.25], ['B5', 0.25], ['C#6', 0.25], ['A5', 0.25],
-      [['D6', 'F#5'], 2, 'hd']
+      ['A5', 0.5], ['G5', 0.5], ['F#5', 0.5], ['E5', 0.5],
+      [['D5', 'F#5', 'D6'], 2, 'hd']
     ];
 
     const parsed = parseMelody([...secA, ...secB, ...secC, ...secD]);
@@ -231,7 +240,7 @@ window.MT = window.MT || {};
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
 
-  // 3. Für Elise (Beethoven)
+  // 3. Für Elise (Beethoven) — 100% authentic LH/RH dialogue!
   function songFurElise() {
     const motif = [
       ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5], ['B4', 0.5], ['D5', 0.5], ['C5', 0.5],
@@ -250,75 +259,87 @@ window.MT = window.MT || {};
       ['E5', 1.5, 'h'], ['G4', 0.5], ['F5', 0.5], ['E5', 0.5],
       ['D5', 1.5, 'h'], ['F4', 0.5], ['E5', 0.5], ['D5', 0.5],
       ['C5', 1.5, 'h'], ['E4', 0.5], ['D5', 0.5], ['C5', 0.5],
-      ['B4', 1.5, 'h'], ['E4', 0.5], ['E5', 0.5], ['E5', 0.5],
-      ['E6', 0.5], ['D#5', 0.5], ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5], ['D#5', 0.5]
+      ['B4', 1.5, 'h'], ['E4', 0.5], ['E5', 0.5], ['E4', 0.5],
+      ['E5', 0.5], ['E6', 0.5], ['D#5', 0.5], ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5]
     ];
     const parsed = parseMelody([...motif, ...motifEnd, ...bSec, ...motif, ...motifEnd]);
     const accomp = buildAccomp([
       [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'arp8'], [['E2', 'E3', 'G#3'], 3, 'arp8'], [['A2', 'E3', 'A3'], 2, 'arp8'],
+      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'elise'],
       [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'arp8'], [['E2', 'E3', 'G#3'], 3, 'arp8'], [['A2', 'E3', 'A3'], 2, 'block'],
+      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'block'],
       [null, 1.5],
-      [['C3', 'G3', 'C4'], 3, 'arp8'], [['G2', 'G3', 'B3'], 3, 'arp8'], [['A2', 'E3', 'A3'], 3, 'arp8'], [['E2', 'B2', 'E3'], 3, 'arp8'],
+      [['C3', 'G3', 'C4'], 3, 'elise'], [['G2', 'G3', 'B3'], 3, 'elise'], [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'B2', 'E3'], 3, 'elise'],
       [null, 3],
       [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'arp8'], [['E2', 'E3', 'G#3'], 3, 'arp8'], [['A2', 'E3', 'A3'], 2, 'arp8'],
+      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'elise'],
       [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'arp8'], [['E2', 'E3', 'G#3'], 3, 'arp8'], [['A2', 'E3', 'A3'], 2, 'block']
+      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'block']
     ], 'piano');
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
 
-  // 4. Nocturne Op. 9 No. 2 (Chopin) — Expressive romantic holds in Eb Major
+  // 4. Nocturne Op. 9 No. 2 (Chopin) — Authentic Eb Major 12/8 waltz harmony!
   function songNocturne() {
     const seq = [
       ['Bb4', 0.5],
-      ['G5', 2, 'h'], ['F5', 0.5], ['G5', 0.5], ['F5', 1], ['Eb5', 1.5, 'h'], ['Bb4', 0.5],
-      ['G5', 1.5, 'h'], ['C5', 0.5], ['C6', 1.5, 'h'], ['Bb5', 0.5], ['G5', 1], ['F5', 1],
-      ['G5', 1.5, 'h'], ['D5', 0.5], ['Eb5', 1.5, 'h'], ['C5', 0.5], ['Bb4', 1.5, 'h'], ['G4', 0.5],
-      ['Ab4', 1.5, 'h'], ['G4', 0.5], ['F4', 1], ['D5', 1], ['C5', 1.5, 'h'], ['Bb4', 0.5],
-      // Second phrase — more ornate
-      ['G5', 1.5, 'h'], ['F5', 0.5], ['G5', 0.5], ['Ab5', 0.5], ['G5', 0.5], ['F5', 0.5], ['Eb5', 1.5, 'h'], ['Bb4', 0.5],
-      ['G5', 1], ['C5', 0.5], ['Eb5', 0.5], [['C6', 'Eb5'], 1.5, 'hd'], ['Bb5', 0.5], ['G5', 1], ['F5', 1],
-      ['G5', 1], ['F5', 0.5], ['Eb5', 0.5], ['D5', 1], ['Eb5', 0.5], ['F5', 0.5], ['G5', 1], ['Ab5', 0.5], ['G5', 0.5],
-      ['F5', 1], ['Eb5', 0.5], ['D5', 0.5], [['Eb5', 'G5'], 2.5, 'hd']
+      // Phrase 1 (24 beats = 8 waltz bars of 3 beats each)
+      ['G5', 2, 'h'], ['F5', 0.5], ['G5', 0.5],          // Bar 1 (Eb)
+      ['F5', 1.5, 'h'], ['Eb5', 1], ['Bb4', 0.5],        // Bar 2 (Bb7 -> Eb)
+      ['G5', 1.5, 'h'], ['C5', 0.5], ['Eb5', 1],         // Bar 3 (Cm)
+      ['C6', 1.5, 'h'], ['Bb5', 0.5], ['G5', 0.5], ['F5', 0.5], // Bar 4 (Fm7 -> Bb7)
+      ['G5', 1.5, 'h'], ['D5', 0.5], ['Eb5', 1],         // Bar 5 (Eb)
+      ['C5', 1.5, 'h'], ['Bb4', 1], ['G4', 0.5],         // Bar 6 (Cm)
+      ['Ab4', 1.5, 'h'], ['G4', 0.5], ['F4', 1],         // Bar 7 (Fm)
+      ['D5', 1.5, 'h'], ['C5', 1], ['Bb4', 0.5],         // Bar 8 (Bb7)
+      // Phrase 2 (24 beats — expressive ornamented reprise!)
+      ['G5', 1.5, 'h'], ['F5', 0.5], ['G5', 0.5], ['Ab5', 0.5], // Bar 9 (Eb)
+      ['F5', 1.5, 'h'], ['Eb5', 1], ['Bb4', 0.5],        // Bar 10 (Bb7)
+      ['G5', 1], ['C5', 0.5], ['Eb5', 0.5], ['G5', 1],   // Bar 11 (Cm)
+      [['C6', 'Eb5'], 1.5, 'hd'], ['Bb5', 0.5], ['G5', 0.5], ['F5', 0.5], // Bar 12 (Ab -> Bb7)
+      ['G5', 1], ['F5', 0.5], ['Eb5', 0.5], ['G5', 1],   // Bar 13 (Eb)
+      ['Ab5', 1], ['G5', 0.5], ['F5', 0.5], ['C5', 1],   // Bar 14 (Fm)
+      ['F5', 1.5, 'h'], ['Eb5', 0.5], ['D5', 1],         // Bar 15 (Bb7)
+      [['Eb5', 'G5'], 3, 'hd']                           // Bar 16 (Eb final)
     ];
     const parsed = parseMelody(seq);
     const accomp = buildAccomp([
       [null, 0.5],
-      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['G2', 'D3', 'Bb3'], 3, 'waltz'],
-      [['C3', 'G3', 'Eb4'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 3, 'waltz'],
+      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 1.5, 'block'], [['Eb3', 'Bb3', 'G4'], 1.5, 'block'],
+      [['C3', 'G3', 'Eb4'], 3, 'waltz'], [['F2', 'C3', 'Ab3'], 3, 'waltz'],
       [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['C3', 'G3', 'Eb4'], 3, 'waltz'],
       [['F2', 'C3', 'Ab3'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 3, 'waltz'],
-      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['G2', 'D3', 'Bb3'], 3, 'waltz'],
-      [['C3', 'G3', 'Eb4'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 3, 'waltz'],
-      [['Ab2', 'Eb3', 'C4'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 3, 'waltz'],
-      [['Eb3', 'Bb3', 'Eb4'], 3, 'block']
+      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 1.5, 'block'], [['Eb3', 'Bb3', 'G4'], 1.5, 'block'],
+      [['C3', 'G3', 'Eb4'], 3, 'waltz'], [['Ab2', 'Eb3', 'C4'], 3, 'waltz'],
+      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['F2', 'C3', 'Ab3'], 3, 'waltz'],
+      [['Bb2', 'F3', 'D4'], 3, 'waltz'], [['Eb3', 'Bb3', 'Eb4'], 3, 'block']
     ], 'piano');
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
 
-  // 5. Swan Lake Theme (Tchaikovsky)
+  // 5. Swan Lake Theme (Tchaikovsky) — Exact B-minor romantic harmonies!
   function songSwanLake() {
     const seq = [
+      // Statement 1 (16 beats)
       ['F#5', 2, 'h'], ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['E5', 0.5],
       ['F#5', 1.5, 'h'], ['D5', 0.5], ['F#5', 1.5, 'h'], ['D5', 0.5],
       ['F#5', 1.5, 'h'], ['B4', 0.5], ['D5', 1], ['B4', 1],
       ['G4', 1], ['D5', 1], ['B4', 2, 'h'],
+      // Statement 2 (16 beats)
       ['F#5', 2, 'h'], ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['E5', 0.5],
       ['F#5', 1.5, 'h'], ['D5', 0.5], ['F#5', 1.5, 'h'], ['D5', 0.5],
       ['F#5', 1.5, 'h'], ['B4', 0.5], ['D5', 1], ['B4', 1],
       ['G4', 1], ['D5', 1], ['B4', 2, 'h'],
-      // Soaring climax!
+      // Soaring Climax (16 beats)
       ['E5', 0.5], ['F#5', 0.5], ['G5', 1], ['A5', 1], ['B5', 1.5, 'h'], ['A5', 0.5],
       ['G5', 1], ['F#5', 1], ['G5', 1.5, 'h'], ['E5', 0.5],
       ['D5', 0.5], ['E5', 0.5], ['F#5', 1], ['G5', 1], [['A5', 'D5'], 1.5, 'hd'], ['G5', 0.5],
       ['F#5', 1], ['E5', 1], ['F#5', 2, 'h'],
+      // Dramatic Reprise & Resolution (16 beats)
       [['F#5', 'B5'], 2, 'hd'], ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['E5', 0.5],
       [['F#5', 'D5'], 1.5, 'hd'], ['D5', 0.5], [['F#5', 'D5'], 1.5, 'hd'], ['D5', 0.5],
       ['F#5', 1], ['E5', 0.5], ['D5', 0.5], ['C#5', 1], ['A#4', 1],
-      [['B4', 'F#5'], 2.5, 'hd']
+      [['B4', 'F#5'], 4, 'hd']
     ];
     const parsed = parseMelody(seq);
     const accomp = buildAccomp([
@@ -326,85 +347,93 @@ window.MT = window.MT || {};
       [['B2', 'F#3', 'D4'], 4, 'arp8'], [['G2', 'D3', 'B3'], 2, 'arp8'], [['B2', 'F#3', 'D4'], 2, 'block'],
       [['B2', 'F#3', 'D4'], 4, 'arp8'], [['B2', 'F#3', 'D4'], 4, 'arp8'],
       [['B2', 'F#3', 'D4'], 4, 'arp8'], [['G2', 'D3', 'B3'], 2, 'arp8'], [['B2', 'F#3', 'D4'], 2, 'block'],
-      [['E2', 'B2', 'G3'], 4, 'arp8'], [['E2', 'B2', 'G3'], 4, 'arp8'],
-      [['D2', 'A2', 'F#3'], 4, 'arp8'], [['F#2', 'C#3', 'A#3'], 4, 'arp8'],
+      // Climax harmonies (18 beats): Em(4) + Em(5) -> D(2) + G(1) + D(2) + F#7(4)
+      [['E2', 'B2', 'G3'], 4, 'arp8'], [['E2', 'B2', 'G3'], 5, 'arp8'],
+      [['D2', 'A2', 'F#3'], 2, 'arp8'], [['G2', 'D3', 'B3'], 1, 'block'], [['D2', 'A2', 'F#3'], 2, 'arp8'],
+      [['F#2', 'C#3', 'A#3'], 4, 'arp8'],
+      // Reprise harmonies (16 beats): Bm(4) -> Bm(4) -> Bm(2) + F#7(2) -> Bm(4)
       [['B2', 'F#3', 'D4'], 4, 'pulse8'], [['B2', 'F#3', 'D4'], 4, 'pulse8'],
-      [['G2', 'D3', 'B3'], 2, 'pulse8'], [['F#2', 'C#3', 'A#3'], 2, 'pulse8'], [['B2', 'F#3', 'B3'], 3, 'block']
+      [['B2', 'F#3', 'D4'], 2, 'pulse8'], [['F#2', 'C#3', 'A#3'], 2, 'pulse8'], [['B2', 'F#3', 'B3'], 4, 'block']
     ], 'piano');
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
 
-  // 6. Faded Horizons (Magic Tiles 3 signature emotional EDM Piano Pop!)
+  // 6. Faded Horizons (Emotional EDM Piano Pop in D#m - B - F# - C#!)
   function songFadedHorizons() {
-    // Verse: atmospheric emotional piano (F#m - D - A - E)
+    // Verse (16 beats): D#m(4) - B(4) - F#(4) - C#(4)
     const verse = [
       ['F#5', 0.5], ['F#5', 0.5], ['F#5', 0.5], ['A#5', 0.5], ['D#6', 1.5, 'h'], ['C#6', 0.5],
-      ['A#5', 1], ['A#5', 0.5], ['A#5', 0.5], ['G#5', 1.5, 'h'], ['F#5', 0.5],
+      ['B5', 1], ['B5', 0.5], ['B5', 0.5], ['F#5', 1.5, 'h'], ['D#5', 0.5],
       ['F#5', 0.5], ['F#5', 0.5], ['F#5', 0.5], ['A#5', 0.5], ['C#6', 1.5, 'h'], ['A#5', 0.5],
-      ['G#5', 1], ['F#5', 0.5], ['F5', 0.5], ['F#5', 2, 'h'],
-      // Pre-chorus build
-      ['C#5', 0.5], ['F#5', 0.5], ['A#5', 0.5], ['C#6', 0.5], ['B5', 0.5], ['A#5', 0.5], ['G#5', 0.5], ['F#5', 0.5],
-      ['D#5', 0.5], ['F#5', 0.5], ['B5', 0.5], ['D#6', 0.5], ['C#6', 0.5], ['B5', 0.5], ['A#5', 0.5], ['G#5', 0.5],
-      ['F#5', 0.25], ['G#5', 0.25], ['A#5', 0.25], ['C#6', 0.25], ['F#5', 0.25], ['G#5', 0.25], ['A#5', 0.25], ['C#6', 0.25],
-      ['B5', 0.25], ['A#5', 0.25], ['G#5', 0.25], ['A#5', 0.25], ['C#6', 1, 't']
+      ['G#5', 1], ['F5', 0.5], ['G#5', 0.5], ['C#6', 2, 'h'],
+      // Pre-chorus build (12 beats): D#m(4) - B(4) - C#(4)
+      ['D#5', 0.5], ['F#5', 0.5], ['A#5', 0.5], ['D#6', 0.5], ['C#6', 0.5], ['A#5', 0.5], ['F#5', 0.5], ['D#5', 0.5],
+      ['B4', 0.5], ['D#5', 0.5], ['F#5', 0.5], ['B5', 0.5], ['A#5', 0.5], ['F#5', 0.5], ['D#5', 0.5], ['B4', 0.5],
+      ['F5', 0.25], ['G#5', 0.25], ['C#6', 0.25], ['G#5', 0.25], ['F5', 0.25], ['G#5', 0.25], ['C#6', 0.25], ['G#5', 0.25],
+      ['G#5', 0.5], ['A#5', 0.5], ['C#6', 1, 't']
     ];
-    // Euphoric EDM Drop with double hits + syncopation!
+    // Euphoric EDM Drop (34 beats): 2 full D#m-B-F#-C# cycles (32 beats) + 2-beat final D#m resolution!
     const drop = [
       [['D#6', 'F#5'], 0.5, 'd'], ['C#6', 0.5], ['A#5', 0.5], ['F#5', 0.5], ['A#5', 0.5], ['C#6', 0.5], ['D#6', 1],
-      [['B5', 'D#5'], 0.5, 'd'], ['A#5', 0.5], ['G#5', 0.5], ['F#5', 0.5], ['G#5', 0.5], ['A#5', 0.5], ['B5', 1],
-      [['C#6', 'F#5'], 0.5, 'd'], ['A#5', 0.5], ['F#5', 0.5], ['A#5', 0.5], ['C#6', 0.5], ['D#6', 0.5], ['F6', 1],
-      [['C#6', 'G#5'], 0.5, 'd'], ['B5', 0.5], ['A#5', 0.5], ['G#5', 0.5], ['F#5', 0.5], ['G#5', 0.5], ['A#5', 1],
-      // Second drop bar — high energy 16ths
-      [['F#6', 'A#5'], 0.5, 'd'], ['F6', 0.25], ['D#6', 0.25], ['C#6', 0.5], ['A#5', 0.5], ['B5', 0.5], ['C#6', 0.5], ['D#6', 1],
-      [['D#6', 'B5'], 0.5, 'd'], ['C#6', 0.25], ['B5', 0.25], ['A#5', 0.5], ['G#5', 0.5], ['A#5', 0.5], ['B5', 0.5], ['C#6', 1],
-      [['C#6', 'A#5'], 0.5, 'd'], ['B5', 0.25], ['A#5', 0.25], ['G#5', 0.5], ['F#5', 0.5], ['G#5', 0.5], ['A#5', 0.5], ['C#6', 1],
-      [['F#5', 'A#5', 'F#6'], 2, 'hd']
+      [['B5', 'D#5'], 0.5, 'd'], ['A#5', 0.5], ['F#5', 0.5], ['D#5', 0.5], ['F#5', 0.5], ['B5', 0.5], ['D#6', 1],
+      [['C#6', 'F#5'], 0.5, 'd'], ['A#5', 0.5], ['F#5', 0.5], ['A#5', 0.5], ['C#6', 0.5], ['D#6', 0.5], ['C#6', 1],
+      [['C#6', 'G#5'], 0.5, 'd'], ['G#5', 0.5], ['F5', 0.5], ['G#5', 0.5], ['A#5', 0.5], ['G#5', 0.5], ['F5', 1],
+      // Second drop cycle — high energy!
+      [['D#6', 'A#5'], 0.5, 'd'], ['C#6', 0.25], ['A#5', 0.25], ['F#5', 0.5], ['A#5', 0.5], ['C#6', 0.5], ['D#6', 0.5], ['F#6', 1],
+      [['D#6', 'B5'], 0.5, 'd'], ['C#6', 0.25], ['B5', 0.25], ['F#5', 0.5], ['B5', 0.5], ['C#6', 0.5], ['D#6', 0.5], ['B5', 1],
+      [['C#6', 'A#5'], 0.5, 'd'], ['A#5', 0.25], ['F#5', 0.25], ['A#5', 0.5], ['C#6', 0.5], ['D#6', 0.5], ['F6', 0.5], ['C#6', 1],
+      [['G#5', 'C#6'], 0.5, 'd'], ['A#5', 0.5], ['G#5', 0.5], ['F5', 0.5], ['G#5', 0.5], ['A#5', 0.5], ['C#6', 1],
+      [['D#5', 'A#5', 'D#6'], 2, 'hd']
     ];
     const parsed = parseMelody([...verse, ...drop]);
     const prog = [
+      // Verse (16)
       [['D#2', 'D#3', 'F#3', 'A#3'], 4, 'edm_drop'], [['B1', 'B2', 'D#3', 'F#3'], 4, 'edm_drop'],
       [['F#2', 'F#3', 'A#3', 'C#4'], 4, 'edm_drop'], [['C#2', 'C#3', 'F3', 'G#3'], 4, 'edm_drop'],
+      // Pre-chorus (12)
       [['D#2', 'D#3', 'F#3', 'A#3'], 4, 'pulse8'], [['B1', 'B2', 'D#3', 'F#3'], 4, 'pulse8'],
-      [['C#2', 'C#3', 'F3', 'G#3'], 3, 'pulse8'],
-      // Drop chords
+      [['C#2', 'C#3', 'F3', 'G#3'], 4, 'pulse8'],
+      // Drop (32 + 2)
       [['D#2', 'D#3', 'F#3', 'A#3'], 4, 'edm_drop', 0.52], [['B1', 'B2', 'D#3', 'F#3'], 4, 'edm_drop', 0.52],
       [['F#2', 'F#3', 'A#3', 'C#4'], 4, 'edm_drop', 0.52], [['C#2', 'C#3', 'F3', 'G#3'], 4, 'edm_drop', 0.52],
       [['D#2', 'D#3', 'F#3', 'A#3'], 4, 'edm_drop', 0.56], [['B1', 'B2', 'D#3', 'F#3'], 4, 'edm_drop', 0.56],
-      [['F#2', 'F#3', 'A#3', 'C#4'], 4, 'edm_drop', 0.56], [['C#2', 'C#3', 'F3', 'G#3'], 2, 'edm_drop', 0.56]
+      [['F#2', 'F#3', 'A#3', 'C#4'], 4, 'edm_drop', 0.56], [['C#2', 'C#3', 'F3', 'G#3'], 4, 'edm_drop', 0.56],
+      [['D#2', 'D#3', 'F#3', 'A#3'], 2, 'block', 0.58]
     ];
     const drums = buildDrums([
       { start: 0, beats: 16, mode: 'soft' },
-      { start: 16, beats: 11, mode: 'build' },
-      { start: 27, beats: 30, mode: 'halftime' }
+      { start: 16, beats: 12, mode: 'build' },
+      { start: 28, beats: 32, mode: 'halftime' }
     ]);
     return { events: parsed.events, accomp: [...buildAccomp(prog, 'edm'), ...drums], totalBeats: parsed.totalBeats };
   }
 
-  // 7. Neon Rush (High-Energy 128 BPM Electro House EDM!)
+  // 7. Neon Rush (Electro House EDM in Am - F - C - G!)
   function songNeonRush() {
     const hook = [
-      ['A5', 0.5], ['C6', 0.5], ['E6', 0.5], ['D6', 0.5], ['C6', 0.5], ['A5', 0.5], ['G5', 1],
-      ['F5', 0.5], ['A5', 0.5], ['C6', 0.5], ['B5', 0.5], ['A5', 0.5], ['F5', 0.5], ['E5', 1],
-      ['C5', 0.5], ['E5', 0.5], ['G5', 0.5], ['A5', 0.5], ['G5', 0.5], ['E5', 0.5], ['D5', 1],
+      ['A5', 0.5], ['C6', 0.5], ['E6', 0.5], ['D6', 0.5], ['C6', 0.5], ['A5', 0.5], ['E5', 1],
+      ['F5', 0.5], ['A5', 0.5], ['C6', 0.5], ['B5', 0.5], ['A5', 0.5], ['F5', 0.5], ['A5', 1],
+      ['C5', 0.5], ['E5', 0.5], ['G5', 0.5], ['A5', 0.5], ['G5', 0.5], ['E5', 0.5], ['G5', 1],
       ['G5', 0.5], ['B5', 0.5], ['D6', 0.5], ['C6', 0.5], ['B5', 1], ['G5', 1]
     ];
     const build = [
       ['A5', 0.5], ['A5', 0.5], ['C6', 0.5], ['C6', 0.5], ['E6', 0.5], ['E6', 0.5], ['D6', 0.5], ['C6', 0.5],
-      ['F5', 0.5], ['A5', 0.5], ['C6', 0.5], ['F6', 0.5], ['E6', 0.5], ['D6', 0.5], ['C6', 0.5], ['B5', 0.5],
+      ['F5', 0.5], ['A5', 0.5], ['C6', 0.5], ['F6', 0.5], ['E6', 0.5], ['D6', 0.5], ['C6', 0.5], ['A5', 0.5],
       ['C6', 0.25], ['D6', 0.25], ['E6', 0.25], ['C6', 0.25], ['D6', 0.25], ['E6', 0.25], ['G6', 0.25], ['E6', 0.25],
       ['G5', 0.25], ['B5', 0.25], ['D6', 0.25], ['G6', 0.25], [['G6', 'B5'], 1, 'd']
     ];
     const drop = [
       [['A5', 'E6'], 0.5, 'd'], ['E6', 0.25], ['D6', 0.25], ['C6', 0.5], ['A5', 0.5], ['C6', 0.5], ['D6', 0.5], ['E6', 1],
-      [['F5', 'C6'], 0.5, 'd'], ['C6', 0.25], ['B5', 0.25], ['A5', 0.5], ['F5', 0.5], ['A5', 0.5], ['B5', 0.5], ['C6', 1],
+      [['F5', 'C6'], 0.5, 'd'], ['C6', 0.25], ['B5', 0.25], ['A5', 0.5], ['F5', 0.5], ['A5', 0.5], ['C6', 0.5], ['A5', 1],
       [['C6', 'G6'], 0.5, 'd'], ['G6', 0.25], ['F6', 0.25], ['E6', 0.5], ['C6', 0.5], ['D6', 0.5], ['E6', 0.5], ['G6', 1],
       [['G5', 'D6'], 0.5, 'd'], ['D6', 0.25], ['C6', 0.25], ['B5', 0.5], ['G5', 0.5], ['A5', 0.5], ['B5', 0.5], ['D6', 1],
-      // Climax rush
+      // Climax rush (16 beats = Am(4) - F(4) - C(4) - G(4) + final Am(2))
       [['A5', 'A6'], 0.5, 'd'], ['G6', 0.25], ['E6', 0.25], ['D6', 0.25], ['C6', 0.25], ['A5', 0.5],
       ['C6', 0.25], ['D6', 0.25], ['E6', 0.5], ['G6', 0.5], ['E6', 0.5],
       [['F5', 'F6'], 0.5, 'd'], ['E6', 0.25], ['C6', 0.25], ['B5', 0.25], ['A5', 0.25], ['F5', 0.5],
       ['A5', 0.25], ['B5', 0.25], ['C6', 0.5], ['E6', 0.5], ['C6', 0.5],
-      [['C6', 'G6'], 0.5, 'd'], ['E6', 0.5], ['D6', 0.5], ['C6', 0.5], ['B5', 0.5], ['G5', 0.5], ['B5', 0.5], ['D6', 0.5],
+      [['C6', 'G6'], 0.5, 'd'], ['E6', 0.5], ['D6', 0.5], ['C6', 0.5], ['E6', 0.5], ['G6', 0.5], ['E6', 1],
+      [['G5', 'D6'], 0.5, 'd'], ['B5', 0.5], ['G5', 0.5], ['B5', 0.5], ['D6', 0.5], ['B5', 0.5], ['G5', 1],
       [['A5', 'E6', 'A6'], 2, 'hd']
     ];
     const parsed = parseMelody([...hook, ...build, ...drop]);
@@ -419,19 +448,20 @@ window.MT = window.MT || {};
         [['C2', 'G2', 'E3'], 2, 'pulse8', 0.52], [['G2', 'D3', 'B3'], 2, 'pulse8', 0.55],
         ...cycle('edm_drop', 0.56),
         ...cycle('edm_drop', 0.6),
-        [['A2', 'E3', 'A3'], 2, 'edm_drop', 0.6]
+        [['A2', 'E3', 'A3'], 2, 'block', 0.6]
       ], 'edm'),
       ...buildDrums([
         { start: 0, beats: 16, mode: 'soft' },
         { start: 16, beats: 12, mode: 'build' },
-        { start: 28, beats: 34, mode: 'drop' }
+        { start: 28, beats: 32, mode: 'drop' }
       ])
     ];
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
 
-  // 8. Turkish March — Rondo Alla Turca (Mozart)
+  // 8. Turkish March — Rondo Alla Turca (Mozart) — Exact bar-locked march bass!
   function songTurkishMarch() {
+    // aPart = 17.0 beats exact
     const aPart = [
       ['B4', 0.25], ['A4', 0.25], ['G#4', 0.25], ['A4', 0.25], ['C5', 1],
       ['D5', 0.25], ['C5', 0.25], ['B4', 0.25], ['C5', 0.25], ['E5', 1],
@@ -439,15 +469,16 @@ window.MT = window.MT || {};
       ['B5', 0.25], ['A5', 0.25], ['G#5', 0.25], ['A5', 0.25], ['B5', 0.25], ['A5', 0.25], ['G#5', 0.25], ['A5', 0.25],
       ['C6', 1], [['A5', 'C6'], 0.5, 'd'], [['C6', 'E6'], 0.5, 'd'],
       ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['A5', 0.5], ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['A5', 0.5],
-      ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['F#5', 0.5], [['E5', 'B5'], 1.5, 'hd']
+      ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['F#5', 0.5], [['E5', 'B5'], 2, 'hd']
     ];
+    // bPart = 8.0 beats exact
     const bPart = [
       [['C5', 'E5'], 0.5, 'd'], [['D5', 'F5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'],
       ['A5', 0.25], ['G5', 0.25], ['F5', 0.25], ['E5', 0.25], ['D5', 1],
       [['C5', 'E5'], 0.5, 'd'], [['D5', 'F5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'],
       ['A5', 0.25], ['G5', 0.25], ['F5', 0.25], ['E5', 0.25], ['D5', 1]
     ];
-    // Heroic A-Major Janissary Chorus!
+    // chorus = 16.0 beats exact (Heroic A-Major Janissary Chorus!)
     const chorus = [
       [['A4', 'A5'], 0.5, 'd'], [['B4', 'B5'], 0.5, 'd'], [['C#5', 'C#6'], 0.5, 'd'], [['C#5', 'C#6'], 0.5, 'd'],
       ['C#6', 0.25], ['D6', 0.25], ['C#6', 0.25], ['B5', 0.25], ['A5', 0.5], ['G#5', 0.5],
@@ -457,36 +488,37 @@ window.MT = window.MT || {};
       ['F#5', 0.5], ['B5', 0.5], ['G#5', 0.5], ['E5', 0.5], [['A5', 'C#6', 'A6'], 2, 'hd']
     ];
     const parsed = parseMelody([...aPart, ...bPart, ...aPart, ...chorus]);
+    const aPartChords = [
+      [null, 1],
+      [['A2', 'E3', 'A3'], 2, 'march'], [['A2', 'E3', 'C4'], 2, 'march'],
+      [['E2', 'B2', 'G#3'], 2, 'march'], [['A2', 'E3', 'A3'], 2, 'march'],
+      [['A2', 'E3', 'C4'], 2, 'march'], [['E2', 'B2', 'G3'], 2, 'march'],
+      [['B2', 'F#3', 'A3'], 2, 'march'], [['E2', 'B2', 'E3'], 2, 'block']
+    ]; // sum = 1+2+2+2+2+2+2+2+2 = 17.0 beats exact!
     const accomp = buildAccomp([
-      [null, 1],
-      [['A2', 'E3', 'A3'], 2, 'march'], [['A2', 'E3', 'C4'], 2, 'march'],
-      [['E2', 'B2', 'G#3'], 3, 'march'], [['A2', 'E3', 'A3'], 2, 'march'],
-      [['E2', 'B2', 'G3'], 2, 'march'], [['B2', 'F#3', 'A3'], 2, 'march'], [['E2', 'B2', 'E3'], 1.5, 'block'],
+      ...aPartChords,
       [['C3', 'G3', 'E4'], 2, 'march'], [['G2', 'D3', 'B3'], 2, 'march'],
       [['C3', 'G3', 'E4'], 2, 'march'], [['G2', 'D3', 'B3'], 2, 'march'],
-      [null, 1],
-      [['A2', 'E3', 'A3'], 2, 'march'], [['A2', 'E3', 'C4'], 2, 'march'],
-      [['E2', 'B2', 'G#3'], 3, 'march'], [['A2', 'E3', 'A3'], 2, 'march'],
-      [['E2', 'B2', 'G3'], 2, 'march'], [['B2', 'F#3', 'A3'], 2, 'march'], [['E2', 'B2', 'E3'], 1.5, 'block'],
-      [['A2', 'E3', 'C#4'], 4, 'march', 0.55], [['D2', 'A2', 'F#3'], 2, 'march', 0.55], [['E2', 'B2', 'G#3'], 2, 'march', 0.55],
+      ...aPartChords,
+      [['A2', 'E3', 'C#4'], 4, 'march', 0.55], [['D2', 'A2', 'F#3'], 2, 'march', 0.55], [['E2', 'B2', 'G#3'], 1, 'march', 0.55], [['A2', 'E3', 'C#4'], 1, 'march', 0.55],
       [['A2', 'E3', 'C#4'], 4, 'march', 0.55], [['D2', 'A2', 'F#3'], 1, 'march', 0.55], [['E2', 'B2', 'G#3'], 1, 'march', 0.55],
       [['A2', 'E3', 'A3'], 2, 'block', 0.6]
     ], 'piano');
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
 
-  // 9. Hungarian Dance No. 5 (Brahms)
+  // 9. Hungarian Dance No. 5 (Brahms) — Authentic Gypsy turn sequence!
   function songHungarian5() {
     const themeA = [
       ['C#5', 1.5, 'h'], ['F#5', 0.5], ['A5', 1.5, 'h'], ['F#5', 0.5],
       ['E#5', 0.75], ['F#5', 0.25], ['G#5', 0.5], ['F#5', 0.5], ['D5', 2, 'h'],
-      ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['B4', 0.5], ['C#5', 0.5], ['A4', 0.5], ['F#4', 1],
-      ['G#4', 0.5], ['B4', 0.5], ['C#5', 0.5], ['G#4', 0.5], [['F#4', 'F#5'], 1.5, 'hd'],
+      ['B4', 0.5], ['D5', 0.5], ['C#5', 0.5], ['B4', 0.5], ['A4', 0.5], ['C#5', 0.5], ['B4', 0.5], ['A4', 0.5],
+      ['G#4', 0.5], ['B4', 0.5], ['A4', 0.5], ['G#4', 0.5], [['F#4', 'F#5'], 2, 'hd'],
       // Repeat an octave higher with dramatic power!
       ['C#6', 1.5, 'h'], ['F#6', 0.5], ['A6', 1.5, 'h'], ['F#6', 0.5],
-      ['F6', 0.75], ['F#6', 0.25], ['G#6', 0.5], ['F#6', 0.5], ['D6', 1.5, 'h'], ['B5', 0.5],
-      ['C#6', 0.5], ['B5', 0.5], ['A5', 0.5], ['G#5', 0.5], ['F#5', 0.5], ['G#5', 0.5], ['A5', 0.5], ['B5', 0.5],
-      [['C#6', 'A5'], 0.5, 'd'], ['B5', 0.5], ['G#5', 0.5], ['F5', 0.5], [['F#5', 'C#6'], 2, 'hd']
+      ['F6', 0.75], ['F#6', 0.25], ['G#6', 0.5], ['F#6', 0.5], ['D6', 2, 'h'],
+      ['B5', 0.5], ['D6', 0.5], ['C#6', 0.5], ['B5', 0.5], ['A5', 0.5], ['C#6', 0.5], ['B5', 0.5], ['A5', 0.5],
+      [['G#5', 'B5'], 0.5, 'd'], ['B5', 0.5], ['A5', 0.5], ['G#5', 0.5], [['F#5', 'C#6'], 2, 'hd']
     ];
     // Fiery Vivace Dance!
     const vivace = [
@@ -500,7 +532,7 @@ window.MT = window.MT || {};
     const parsed = parseMelody([...themeA, ...vivace]);
     const accomp = buildAccomp([
       [['F#2', 'C#3', 'A3'], 4, 'march'], [['C#2', 'G#2', 'F3'], 2, 'march'], [['D2', 'A2', 'F#3'], 2, 'march'],
-      [['B2', 'F#3', 'D4'], 2, 'march'], [['F#2', 'C#3', 'A3'], 2, 'march'], [['C#2', 'G#2', 'F3'], 2, 'march'], [['F#2', 'C#3', 'F#3'], 1.5, 'block'],
+      [['B2', 'F#3', 'D4'], 2, 'march'], [['F#2', 'C#3', 'A3'], 2, 'march'], [['C#2', 'G#2', 'F3'], 2, 'march'], [['F#2', 'C#3', 'F#3'], 2, 'block'],
       [['F#2', 'C#3', 'A3'], 4, 'march', 0.52], [['C#2', 'G#2', 'F3'], 2, 'march', 0.52], [['D2', 'A2', 'F#3'], 2, 'march', 0.52],
       [['B2', 'F#3', 'D4'], 2, 'march', 0.52], [['F#2', 'C#3', 'A3'], 2, 'march', 0.52], [['C#2', 'G#2', 'F3'], 2, 'march', 0.52], [['F#2', 'C#3', 'F#3'], 2, 'block', 0.56],
       [['F#2', 'C#3', 'A3'], 2, 'pulse8', 0.56], [['E2', 'B2', 'G#3'], 2, 'pulse8', 0.56],
@@ -628,7 +660,7 @@ window.MT = window.MT || {};
       [['G#2', 'D#3', 'B3'], 4, 'waltz', 0.5], [['D#2', 'A#2', 'G3'], 4, 'waltz', 0.5],
       [['B2', 'F#3', 'D#4'], 4, 'pulse8', 0.54], [['G#2', 'D#3', 'B3'], 4, 'pulse8', 0.55],
       [['G#2', 'D#3', 'B3'], 4, 'pulse8', 0.58], [['D#2', 'A#2', 'G3'], 4, 'pulse8', 0.58],
-      [['B2', 'F#3', 'D#4'], 4, 'pulse8', 0.6], [['G#2', 'D#3', 'G#3'], 5, 'block', 0.65]
+      [['B2', 'F#3', 'D#4'], 4, 'pulse8', 0.6], [['D#2', 'A#2', 'G3'], 2, 'pulse8', 0.62], [['G#2', 'D#3', 'G#3'], 5, 'block', 0.65]
     ], 'piano');
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
@@ -833,13 +865,73 @@ window.MT = window.MT || {};
   ];
 
   // =========================================================================
+  // PLAYABLE DIFFICULTY PRESETS (User-selectable across all 12 songs!)
+  // =========================================================================
+  window.MT.DIFFICULTY_MODES = {
+    easy: {
+      id: 'easy',
+      speedMult: 0.78,
+      noDoubles: true,
+      extraDoubles: false,
+      perfectMs: 145,
+      greatMs: 270,
+      perfectPx: 82,
+      greatPx: 155,
+      crownStep: 0.11,
+      badge: 'EASY'
+    },
+    normal: {
+      id: 'normal',
+      speedMult: 1.0,
+      noDoubles: false,
+      extraDoubles: false,
+      perfectMs: 118,
+      greatMs: 235,
+      perfectPx: 68,
+      greatPx: 135,
+      crownStep: 0.15,
+      badge: 'NORMAL'
+    },
+    hard: {
+      id: 'hard',
+      speedMult: 1.18,
+      noDoubles: false,
+      extraDoubles: true,
+      perfectMs: 92,
+      greatMs: 190,
+      perfectPx: 54,
+      greatPx: 110,
+      crownStep: 0.18,
+      badge: 'HARD'
+    },
+    master: {
+      id: 'master',
+      speedMult: 1.35,
+      noDoubles: false,
+      extraDoubles: true,
+      masterDensity: true,
+      perfectMs: 74,
+      greatMs: 155,
+      perfectPx: 44,
+      greatPx: 90,
+      crownStep: 0.22,
+      badge: 'MASTER'
+    }
+  };
+
+  window.MT.getDifficultyMode = function (id) {
+    return window.MT.DIFFICULTY_MODES[id] || window.MT.DIFFICULTY_MODES.normal;
+  };
+
+  // =========================================================================
   // INTELLIGENT 4-LANE MAGIC TILES CHOREOGRAPHY BUILDER
   // Guarantees playable ergonomic motion, pitch-contour lane flow, zero lane
   // collisions, authentic hold bars, and dramatic double-chord pairs!
   // =========================================================================
-  window.MT.buildSongChart = function (song, loopIndex = 0, beatOffset = 0) {
+  window.MT.buildSongChart = function (song, loopIndex = 0, beatOffset = 0, diffId = 'normal') {
     const raw = song.compose();
     const events = raw.events;
+    const diffMode = window.MT.getDifficultyMode(diffId);
 
     const tiles = [];
     // Track when each lane becomes free (in beats) so tiles NEVER overlap in the same lane
@@ -899,10 +991,11 @@ window.MT = window.MT || {};
       const occupyDur = isHold ? Math.max(1.05, ev.duration - 0.04) : Math.min(0.45, ev.duration * 0.75);
 
       // In Crown / Endless loops (loopIndex >= 1), upgrade occasional strong downbeats to doubles!
-      // Keep Easy songs single-tile friendly during Loop 0 (except the final chord)
-      const allowDouble = !isVeryFirst && (song.difficulty !== 'easy' || loopIndex >= 1 || i === events.length - 1);
+      // Easy difficulty mode disables double tiles completely for smooth relaxed play!
+      const allowDouble = !isVeryFirst && !diffMode.noDoubles && (song.difficulty !== 'easy' || diffMode.extraDoubles || loopIndex >= 1 || i === events.length - 1);
+      const extraHardDouble = diffMode.extraDoubles && !ev.isDouble && !isHold && i % (diffMode.masterDensity ? 6 : 9) === 3 && ev.duration >= 0.5;
       const extraCrownDouble = loopIndex >= 1 && !ev.isDouble && !isHold && i % 11 === 4 && ev.duration >= 0.5;
-      const isDouble = allowDouble && (ev.isDouble || extraCrownDouble);
+      const isDouble = allowDouble && (ev.isDouble || extraCrownDouble || extraHardDouble);
 
       if (isDouble) {
         const lane1 = pickFreeLane(target < 2 ? 0 : 1, beat);

@@ -81,7 +81,16 @@ window.MT.I18N = {
     key_duplicate: '이미 다른 레인에 지정된 키입니다',
     preview_playing: '♪ 미리듣기 재생 중...',
     muted_toast: '음소거됨',
-    unmuted_toast: '소리 켜짐'
+    unmuted_toast: '소리 켜짐',
+    diff_label: '난이도',
+    diff_easy: '쉬움',
+    diff_normal: '보통',
+    diff_hard: '어려움',
+    diff_master: '마스터',
+    diff_desc_easy: '0.78x 느림 · 동시치기 없음 · 넉넉한 판정',
+    diff_desc_normal: '1.0x 기본 속도 · 오리지널 매직 타일 밸런스',
+    diff_desc_hard: '1.18x 빠름 · 더블 코드 강화 · 빠른 가속',
+    diff_desc_master: '1.35x 초고속 · 보스급 더블 코드 · 프로 판정'
   },
   en: {
     subtitle: 'Piano Rhythm Game',
@@ -162,7 +171,16 @@ window.MT.I18N = {
     key_duplicate: 'Key already bound to another lane',
     preview_playing: '♪ Playing preview...',
     muted_toast: 'Sound muted',
-    unmuted_toast: 'Sound unmuted'
+    unmuted_toast: 'Sound unmuted',
+    diff_label: 'Difficulty',
+    diff_easy: 'Easy',
+    diff_normal: 'Normal',
+    diff_hard: 'Hard',
+    diff_master: 'Master',
+    diff_desc_easy: '0.78x Slow · Single tiles only · Relaxed timing',
+    diff_desc_normal: '1.0x Standard · Classic Magic Tiles balance',
+    diff_desc_hard: '1.18x Fast · Extra double chords · Faster ramp',
+    diff_desc_master: '1.35x Turbo · Dense chords · Pro timing window'
   }
 };
 
