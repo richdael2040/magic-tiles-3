@@ -250,6 +250,15 @@ window.MT = window.MT || {};
         this.releaseLane(lane);
       };
 
+      // On phones a long press would otherwise open the text menu and cancel the touch in mid-note
+      const stage = this.canvas.closest('.view-game') || this.canvas;
+      const block = (ev) => {
+        if (!ev.target.closest('button, .game-overlay')) ev.preventDefault();
+      };
+      ['touchstart', 'touchmove', 'contextmenu'].forEach((type) => {
+        stage.addEventListener(type, block, { passive: false });
+      });
+
       this.canvas.addEventListener('pointerup', endPointer);
       this.canvas.addEventListener('pointercancel', endPointer);
     }
