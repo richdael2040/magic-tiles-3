@@ -468,11 +468,13 @@ window.MT = window.MT || {};
   // =========================================================================
   // SONG CATALOG METADATA
   // =========================================================================
+  // `bpm` is the tempo the piece is really played at, counted in the beats its notes are written in
+  // (an eighth note for Canon and Für Elise). Fast songs are not slowed down to make them playable:
+  // tapStepOf() decides how many of their notes share one tap.
   window.MT.SONGS = [
     {
       id: 'canon',
       previewBeat: 48,
-      foldQuick: true, // the fast variation is tapped in pairs below Master
       title: 'Canon in D',
       titleKo: '캐논 변주곡 (Canon in D)',
       artist: 'Johann Pachelbel',
@@ -493,7 +495,7 @@ window.MT = window.MT || {};
       artist: 'Ludwig van Beethoven',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 104,
+      bpm: 120,
       level: 1.2,
       voice: 'grand',
       accompStyle: 'piano',
@@ -508,7 +510,7 @@ window.MT = window.MT || {};
       artist: 'Magic Studio',
       genre: 'edm',
       difficulty: 'normal',
-      bpm: 80,
+      bpm: 90,
       voice: 'rhodes',
       accompStyle: 'edm',
       theme: 'neon',
@@ -517,7 +519,6 @@ window.MT = window.MT || {};
     {
       id: 'twinkle',
       previewBeat: 48,
-      foldQuick: true,
       title: 'Twinkle Star Variations',
       titleKo: '작은 별 변주곡 (입문 추천)',
       artist: 'W. A. Mozart',
@@ -538,7 +539,7 @@ window.MT = window.MT || {};
       artist: 'Magic Studio',
       genre: 'edm',
       difficulty: 'hard',
-      bpm: 96,
+      bpm: 124,
       voice: 'edm',
       accompStyle: 'edm',
       theme: 'neon',
@@ -552,7 +553,7 @@ window.MT = window.MT || {};
       artist: 'W. A. Mozart',
       genre: 'classic',
       difficulty: 'hard',
-      bpm: 88,
+      bpm: 120,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sunset',
@@ -566,7 +567,7 @@ window.MT = window.MT || {};
       artist: 'P. I. Tchaikovsky',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 86,
+      bpm: 76,
       level: 1.3,
       voice: 'grand',
       accompStyle: 'piano',
@@ -575,13 +576,13 @@ window.MT = window.MT || {};
     },
     {
       id: 'nocturne',
-      foldQuick: true,
+      foldQuick: true, // the ornaments sound on their own below Master, although they are slow enough to tap
       title: 'Nocturne Op. 9 No. 2',
       titleKo: '쇼팽 녹턴 Op. 9 No. 2',
       artist: 'Frédéric Chopin',
       genre: 'classic',
       difficulty: 'easy',
-      bpm: 72,
+      bpm: 66,
       level: 1.45,
       voice: 'grand',
       accompStyle: 'piano',
@@ -596,7 +597,7 @@ window.MT = window.MT || {};
       artist: 'Johannes Brahms',
       genre: 'classic',
       difficulty: 'hard',
-      bpm: 92,
+      bpm: 116,
       level: 1.15,
       voice: 'grand',
       accompStyle: 'piano',
@@ -610,7 +611,7 @@ window.MT = window.MT || {};
       artist: 'Ludwig van Beethoven',
       genre: 'extreme',
       difficulty: 'extreme',
-      bpm: 96,
+      bpm: 140,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'neon',
@@ -623,7 +624,7 @@ window.MT = window.MT || {};
       artist: 'N. Rimsky-Korsakov',
       genre: 'extreme',
       difficulty: 'extreme',
-      bpm: 100,
+      bpm: 150,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'emerald',
@@ -651,8 +652,8 @@ window.MT = window.MT || {};
     easy: {
       id: 'easy',
       speedMult: 0.78,
+      maxTapRate: 3.3, // most taps per second in the first lap; quicker notes share a tap
       noDoubles: true,
-      foldQuick: true,
       extraDoubles: false,
       perfectMs: 145,
       greatMs: 270,
@@ -664,6 +665,7 @@ window.MT = window.MT || {};
     normal: {
       id: 'normal',
       speedMult: 1.0,
+      maxTapRate: 5.9,
       noDoubles: false,
       extraDoubles: false,
       perfectMs: 118,
@@ -676,6 +678,7 @@ window.MT = window.MT || {};
     hard: {
       id: 'hard',
       speedMult: 1.18,
+      maxTapRate: 7,
       noDoubles: false,
       extraDoubles: true,
       perfectMs: 92,
@@ -688,6 +691,7 @@ window.MT = window.MT || {};
     master: {
       id: 'master',
       speedMult: 1.35,
+      maxTapRate: 11,
       noDoubles: false,
       extraDoubles: true,
       masterDensity: true,
@@ -717,20 +721,25 @@ window.MT = window.MT || {};
     return quick / events.length >= 0.3 ? 0.25 : 0.5;
   }
 
-  /**
-   * Notes faster than an eighth, and quick notes leading into the next beat, are played by the tile
-   * before them (Easy, and songs with foldQuick).
-   */
-  function foldQuickNotes(events) {
+  /** Beats between taps in the quickest passages: the finest step this difficulty can still tap. */
+  function tapStepOf(song, mode) {
+    const bps = (song.bpm / 60) * mode.speedMult;
+    const finest = song.foldQuick && mode.id !== 'master' ? 0.5 : 0.25;
+    return [0.25, 0.5, 1].find((step) => step >= finest && (step === 1 || bps / step <= mode.maxTapRate));
+  }
+
+  /** Notes quicker than `step`, and quick notes leading into the next beat, are played by the tile before them. */
+  function foldQuickNotes(events, step) {
     const out = [];
     for (let i = 0; i < events.length; i++) {
       const e = events[i];
       const prev = out[out.length - 1];
+      const since = prev ? e.beat - prev.beat : 9;
       const toNext = i + 1 < events.length ? events[i + 1].beat - e.beat : 9;
-      const offBeat = Math.abs(e.beat * 2 - Math.round(e.beat * 2)) > 0.01;
-      const leadsIn = offBeat && toNext < 0.49 && prev && !prev.isHold && e.beat - prev.beat < 1.3;
-      if (prev && !e.isHold && (e.beat - prev.beat < 0.49 || leadsIn)) {
-        prev.follow.push({ dt: e.beat - prev.beat, notes: e.notes, duration: e.duration });
+      const offStep = Math.abs(e.beat / step - Math.round(e.beat / step)) > 0.01;
+      const leadsIn = step < 1 && offStep && toNext < 0.49 && prev && !prev.isHold && since < 1.3;
+      if (prev && !e.isHold && (since < (offStep ? step - 0.01 : 0.49) || leadsIn)) {
+        prev.follow.push({ dt: since, notes: e.notes, duration: e.duration });
       } else {
         out.push(Object.assign({ follow: [] }, e));
       }
@@ -741,8 +750,8 @@ window.MT = window.MT || {};
   window.MT.buildSongChart = function (song, loopIndex = 0, beatOffset = 0, diffId = 'normal') {
     const raw = song.compose();
     const mode = window.MT.getDifficultyMode(diffId);
-    const fold = mode.foldQuick || (song.foldQuick && mode.id !== 'master');
-    const events = fold ? foldQuickNotes(raw.events) : raw.events;
+    const tapStep = tapStepOf(song, mode);
+    const events = tapStep > 0.25 ? foldQuickNotes(raw.events, tapStep) : raw.events;
 
     // Seeded per song and loop so every chart is reproducible
     let seed = (song.id.split('').reduce((a, c) => a + c.charCodeAt(0) * 31, 7) + loopIndex * 997) >>> 0;

@@ -143,6 +143,8 @@ window.MT = window.MT || {};
       this.backTile = -1;      // beat of the tile the left hand is currently under
       this.backShift = 0;      // how early (-) or late (+) that tile sounded, in seconds
       this.backTapped = true;  // false once a tile went by without the player
+      this.tapBeat = -1;       // the tile tapped last, and how early (-) or late (+) that was
+      this.tapShift = 0;
       this.pace = 1;           // the player's own time per beat, 1 = exactly the song's
       this.late = 0;           // how far behind the line this player usually taps, in seconds
       this.sway = 0.05;        // how much one tap differs from what the last ones promised, in seconds
@@ -637,11 +639,12 @@ window.MT = window.MT || {};
 
     /** A tap tells how fast the player is going and where they are against the line. */
     _learnTiming(tile, shift) {
+      if (!this.followsTaps) return; // with drums everything stays on the clock
       const bps = this.getBps();
       if (!tile.isStartTile && tile.beat > this.backTile) {
-        const beats = tile.beat - this.backTile;
         if (this.backTapped) {
-          const seconds = beats / bps + shift - this.backShift; // since the last tap
+          const beats = tile.beat - this.tapBeat;
+          const seconds = beats / bps + shift - this.tapShift; // since the last tap
           const promised = (beats * this.pace) / bps;
           this.sway += (Math.min(0.2, Math.abs(seconds - promised)) - this.sway) * 0.2;
           const pace = Math.max(0.6, Math.min(1.4, (seconds * bps) / beats));
@@ -649,9 +652,14 @@ window.MT = window.MT || {};
         }
         this.late += (Math.max(0, Math.min(0.5, shift)) - this.late) * 0.4;
         this.ahead += (Math.max(0, -shift) - this.ahead) * 0.35;
+      } else if (!tile.isStartTile && !this.backTapped) {
+        // The left hand had already gone on without this tap, so it has to wait longer for them
+        this.late += (Math.max(0, Math.min(0.5, shift)) - this.late) * 0.4;
       }
       this._startBacking(tile.beat, shift);
       this.backTapped = true;
+      this.tapBeat = tile.beat;
+      this.tapShift = shift;
     }
 
     /** Moves the left hand on to the given tile; leftovers of earlier tiles are dropped. */
