@@ -29,6 +29,7 @@ window.MT = window.MT || {};
       this.baseSpeedMult = 1.0;
       this.loopSpeedMult = 1.0;
       this.peakSpeed = 1.0;
+      this.tempoFollow = 1; // above 1 while the player keeps running ahead of the song
 
       // Active chart entities
       this.tiles = [];
@@ -74,7 +75,7 @@ window.MT = window.MT || {};
 
     getBps() {
       if (!this.song) return 2;
-      return (this.song.bpm / 60) * this.getEffectiveSpeed();
+      return (this.song.bpm / 60) * this.getEffectiveSpeed() * this.tempoFollow;
     }
 
     getLayout() {
@@ -142,9 +143,12 @@ window.MT = window.MT || {};
       this.backTile = -1;      // beat of the tile the left hand is currently under
       this.backShift = 0;      // how early (-) or late (+) that tile sounded, in seconds
       this.backTapped = true;  // false once a tile went by without the player
-      this.lag = 0;            // how early or late this player usually taps, in seconds
-      this.sway = 0.05;        // how uneven the taps are around that, in seconds
-      this.lagTaps = 0;
+      this.pace = 1;           // the player's own time per beat, 1 = exactly the song's
+      this.late = 0;           // how far behind the line this player usually taps, in seconds
+      this.sway = 0.05;        // how much one tap differs from what the last ones promised, in seconds
+      this.ahead = 0;          // how far in front of the line the last taps were, in seconds
+      this.tempoFollow = 1;
+      this.followsTaps = built.followsTaps;
       this.loopTotalBeats = built.totalBeats;
       this.rowBeats = built.rowBeats;
       this.nextLoopStartBeat = built.totalBeats + 2.0;
@@ -442,21 +446,12 @@ window.MT = window.MT || {};
           voice: this.song.voice,
           duration: Math.max(0.2, f.duration / bps),
           velocity: vel * 0.8,
-          when: window.MT.Audio.getTime() + f.dt / bps
+          when: window.MT.Audio.getTime() + (f.dt * this.pace) / bps
         });
       }
 
       const tapBeat = this._beatAt(performance.now());
-      const shift = (tapBeat - tile.beat) / bps;
-      if (!tile.isStartTile) {
-        // Settles within a few taps, then one uneven tap hardly moves it
-        const weight = Math.max(0.2, 1 / ++this.lagTaps);
-        const off = Math.max(-0.5, Math.min(0.5, shift)) - this.lag;
-        this.lag += off * weight;
-        if (this.lagTaps > 1) this.sway += (Math.min(0.2, Math.abs(off)) - this.sway) * 0.2;
-      }
-      this._startBacking(tile.beat, shift);
-      this.backTapped = true;
+      this._learnTiming(tile, (tapBeat - tile.beat) / bps);
       this._scheduleAccomp(tapBeat);
 
       // Scoring (authentic Magic Tiles 3 combo scaling!)
@@ -561,6 +556,7 @@ window.MT = window.MT || {};
     }
 
     _updatePlaying(dt) {
+      this._followTempo(dt);
       const bps = this.getBps();
       this.currentBeat += bps * dt;
 
@@ -639,21 +635,48 @@ window.MT = window.MT || {};
       this._emitHud(false, false);
     }
 
+    /** A tap tells how fast the player is going and where they are against the line. */
+    _learnTiming(tile, shift) {
+      const bps = this.getBps();
+      if (!tile.isStartTile && tile.beat > this.backTile) {
+        const beats = tile.beat - this.backTile;
+        if (this.backTapped) {
+          const seconds = beats / bps + shift - this.backShift; // since the last tap
+          const promised = (beats * this.pace) / bps;
+          this.sway += (Math.min(0.2, Math.abs(seconds - promised)) - this.sway) * 0.2;
+          const pace = Math.max(0.6, Math.min(1.4, (seconds * bps) / beats));
+          this.pace += (pace - this.pace) * 0.6;
+        }
+        this.late += (Math.max(0, Math.min(0.5, shift)) - this.late) * 0.4;
+        this.ahead += (Math.max(0, -shift) - this.ahead) * 0.35;
+      }
+      this._startBacking(tile.beat, shift);
+      this.backTapped = true;
+    }
+
     /** Moves the left hand on to the given tile; leftovers of earlier tiles are dropped. */
     _startBacking(tileBeat, shift) {
-      if (tileBeat <= this.backTile) return;
+      if (!this.followsTaps || tileBeat <= this.backTile) return;
       this.backTile = tileBeat;
       this.backShift = shift;
-      for (;;) {
-        const ev = this.accomp[this.accompCursor];
-        if (!ev || ev.tileBeat === null || ev.tileBeat >= tileBeat) break;
+      while (this.accompCursor < this.accomp.length && this.accomp[this.accompCursor].beat < tileBeat - 0.001) {
         this.accompCursor++;
       }
     }
 
     /**
-     * The left hand plays like an accompanist: it lands exactly with each tap, then eases back to
-     * the player's usual timing on the way to the next one, so an uneven tap never makes it stumble.
+     * Someone who keeps running ahead wants the song faster: it picks up, by a fifth at most, and
+     * settles again once the taps are back near the line. Songs with drums keep a strict beat.
+     */
+    _followTempo(dt) {
+      const want = this.followsTaps ? 1 + Math.max(0, Math.min(0.2, (this.ahead - 0.1) * 0.8)) : 1;
+      const step = 0.2 * dt;
+      this.tempoFollow += Math.max(-step, Math.min(step, want - this.tempoFollow));
+    }
+
+    /**
+     * The left hand plays like an accompanist: it lands exactly with each tap and goes on at the
+     * pace of the last few taps, not at the pace on paper.
      * @param tapBeat set when called from a tap: whatever is due sounds with it, not a frame later
      */
     _scheduleAccomp(tapBeat = null) {
@@ -665,17 +688,23 @@ window.MT = window.MT || {};
         let beat = ev.beat;
         if (ev.tileBeat !== null) {
           if (ev.tileBeat > this.backTile) {
-            // Not tapped yet: wait a moment past the player's usual timing, then go on without them.
-            // While tiles are going by untouched there is nobody to wait for.
-            const due = ev.tileBeat + this.lag * bps;
+            // Not tapped yet: wait until the tile has passed the line and the player's own pace has
+            // run out, plus a moment, then go on without them. While tiles are going by untouched
+            // there is nobody to wait for.
+            const due = ev.tileBeat + this.late * bps;
+            const promised = this.backTile + this.backShift * bps + (ev.tileBeat - this.backTile) * this.pace;
             const wait = Math.max(0.05, Math.min(0.16, this.sway * 2.5));
-            if (this.currentBeat < (this.backTapped ? due + wait * bps : due - lookaheadBeats)) break;
-            this._startBacking(ev.tileBeat, Math.max(this.lag, (this.currentBeat - ev.tileBeat) / bps));
+            if (this.currentBeat < (this.backTapped ? Math.max(due, promised) + wait * bps : due - lookaheadBeats)) break;
+            this._startBacking(ev.tileBeat, Math.max(this.late, (this.currentBeat - ev.tileBeat) / bps));
             this.backTapped = false;
+            this.pace = 1;
+            this.ahead *= 0.5;
           }
-          beat += (this.backShift + (this.lag - this.backShift) * ev.tileFrac) * bps;
+          beat = this.backTapped
+            ? this.backTile + this.backShift * bps + (ev.beat - this.backTile) * this.pace
+            : ev.beat + (this.backShift + (this.late - this.backShift) * ev.tileFrac) * bps;
         } else {
-          beat += this.lag * ev.tileFrac * bps;
+          beat += this.late * ev.tileFrac * bps;
         }
         if (beat > this.currentBeat + lookaheadBeats) break;
         this.accompCursor++;

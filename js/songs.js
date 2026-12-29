@@ -478,7 +478,7 @@ window.MT = window.MT || {};
       artist: 'Johann Pachelbel',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 96,
+      bpm: 120,
       level: 1.6,
       voice: 'grand',
       accompStyle: 'piano',
@@ -493,7 +493,7 @@ window.MT = window.MT || {};
       artist: 'Ludwig van Beethoven',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 88,
+      bpm: 104,
       level: 1.2,
       voice: 'grand',
       accompStyle: 'piano',
@@ -523,7 +523,7 @@ window.MT = window.MT || {};
       artist: 'W. A. Mozart',
       genre: 'classic',
       difficulty: 'easy',
-      bpm: 82,
+      bpm: 100,
       level: 1.6,
       voice: 'grand',
       accompStyle: 'piano',
@@ -840,7 +840,8 @@ window.MT = window.MT || {};
     const accomp = raw.accomp
       .map((ev) => Object.assign({}, ev, { beat: ev.beat + beatOffset, tileBeat: null, tileFrac: 0 }))
       .sort((a, b) => a.beat - b.beat);
-    if (!accomp.some((ev) => ev.drum)) {
+    const followsTaps = !accomp.some((ev) => ev.drum);
+    if (followsTaps) {
       let k = -1;
       for (const ev of accomp) {
         while (k + 1 < tiles.length && tiles[k + 1].beat <= ev.beat + 0.001) k++;
@@ -858,6 +859,7 @@ window.MT = window.MT || {};
     return {
       tiles,
       accomp,
+      followsTaps,
       totalBeats: raw.totalBeats,
       rowBeats: rowBeatsOf(events)
     };
