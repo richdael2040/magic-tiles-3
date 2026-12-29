@@ -265,16 +265,18 @@ window.MT = window.MT || {};
     }
 
     /**
-     * Converts a performance.now() stamp to AudioContext time. currentTime only advances in
-     * ~10 ms blocks, so its upper envelope is tracked to schedule the backing without jitter.
+     * Converts a performance.now() stamp to AudioContext time. currentTime advances in blocks and
+     * can jump, so the offset is averaged; that also matches what a tap gets from getTime().
      */
     ctxTimeAt(perfMs) {
       if (!this.ctx) return perfMs / 1000;
       const sample = this.ctx.currentTime - performance.now() / 1000;
       if (this._clockOffset === null || Math.abs(sample - this._clockOffset) > 0.06) {
         this._clockOffset = sample;
+        this._clockSamples = 1;
       } else {
-        this._clockOffset = Math.max(sample, this._clockOffset - 0.00002);
+        this._clockSamples = Math.min(60, this._clockSamples + 1);
+        this._clockOffset += (sample - this._clockOffset) / this._clockSamples;
       }
       return perfMs / 1000 + this._clockOffset;
     }

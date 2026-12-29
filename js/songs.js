@@ -190,51 +190,34 @@ window.MT = window.MT || {};
     return { events: parsed.events, accomp: buildAccomp(prog, 'piano'), totalBeats: parsed.totalBeats };
   }
 
-  // 2. Canon in D (Pachelbel) — THE quintessential Magic Tiles 3 masterpiece
+  // 2. Canon in D (Pachelbel): the first-violin line of the original score at half speed
+  // (one bass note = 2 beats). Theme, both eighth-note variations, then the famous fast one.
   function songCanon() {
-    // Section A (16 beats): Iconic descending lyrical theme over D - A - Bm - F#m - G - D - G - A
-    const secA = [
-      ['F#5', 2, 'h'], ['E5', 2, 'h'], ['D5', 2, 'h'], ['C#5', 2, 'h'],
-      ['B4', 2, 'h'], ['A4', 2, 'h'], ['B4', 2, 'h'], ['C#5', 2, 'h']
-    ];
-    // Section B (16 beats): Quarter-note blooming theme (100% faithful Pachelbel harmonies)
-    const secB = [
-      ['D5', 1], ['F#5', 1], ['A5', 1], ['E5', 1], ['F#5', 1], ['D5', 1], ['C#5', 1], ['A4', 1],
-      ['B4', 1], ['D5', 1], ['F#5', 1], ['A5', 1], ['G5', 1], ['B5', 1], ['A5', 1], ['E5', 1]
-    ];
-    // Section C (16 beats): World-famous Pachelbel 8th-note melody!
-    const secC = [
-      ['F#5', 1], ['D5', 0.5], ['E5', 0.5], ['E5', 1], ['C#5', 0.5], ['E5', 0.5],
-      ['D5', 1], ['B4', 0.5], ['D5', 0.5], ['C#5', 1], ['A4', 0.5], ['C#5', 0.5],
-      ['B4', 0.5], ['D5', 0.5], ['G5', 0.5], ['B4', 0.5], ['A4', 0.5], ['D5', 0.5], ['F#5', 0.5], ['A5', 0.5],
-      ['G5', 0.5], ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['A5', 0.5], ['E5', 0.5], ['C#5', 0.5], ['E5', 0.5]
-    ];
-    // Section D (18 beats): Sparkling baroque climax resolving cleanly onto D major!
-    const secD = [
-      [['D5', 'F#5'], 0.5, 'd'], ['E5', 0.5], ['F#5', 0.5], ['A5', 0.5],
-      ['E5', 0.5], ['A5', 0.5], ['G5', 0.5], ['E5', 0.5],
-      [['B4', 'D5'], 0.5, 'd'], ['C#5', 0.5], ['D5', 0.5], ['F#5', 0.5],
-      ['C#5', 0.5], ['F#5', 0.5], ['E5', 0.5], ['C#5', 0.5],
-      [['G4', 'B4'], 0.5, 'd'], ['A4', 0.5], ['B4', 0.5], ['D5', 0.5],
-      ['A4', 0.5], ['D5', 0.5], ['F#5', 0.5], ['A5', 0.5],
-      ['G5', 0.25], ['A5', 0.25], ['B5', 0.25], ['G5', 0.25], ['A5', 0.25], ['B5', 0.25], ['C#6', 0.25], ['A5', 0.25],
-      ['A5', 0.5], ['G5', 0.5], ['F#5', 0.5], ['E5', 0.5],
-      [['D5', 'F#5', 'D6'], 2, 'hd']
-    ];
+    const theme = ['F#5', 'E5', 'D5', 'C#5', 'B4', 'A4', 'B4', 'C#5'].map((n) => [n, 2, 'h']);
+    // The two eighth-note variations sound an octave up, clear of the left hand
+    const eighths = [
+      'D5', 'F#5', 'A5', 'G5', 'F#5', 'D5', 'F#5', 'E5', 'D5', 'B4', 'D5', 'A5', 'G5', 'B5', 'A5', 'G5',
+      'F#5', 'D5', 'E5', 'C#6', 'D6', 'F#6', 'A6', 'A5', 'B5', 'G5', 'A5', 'F#5', 'D5', 'D6'
+    ].map((n) => [n, 1]);
+    const sigh = [['D6', 1.5, 't'], ['C#6', 0.5]];
+    // Each row: long-short-short twice, then a run of eight
+    const fast = [
+      ['A5', 'F#5', 'G5', 'A5', 'F#5', 'G5', 'A5', 'A4', 'B4', 'C#5', 'D5', 'E5', 'F#5', 'G5'],
+      ['F#5', 'D5', 'E5', 'F#5', 'F#4', 'G4', 'A4', 'B4', 'A4', 'G4', 'A4', 'F#4', 'G4', 'A4'],
+      ['G4', 'B4', 'A4', 'G4', 'F#4', 'E4', 'F#4', 'E4', 'D4', 'E4', 'F#4', 'G4', 'A4', 'B4'],
+      ['G4', 'B4', 'A4', 'B4', 'C#5', 'D5', 'A4', 'B4', 'C#5', 'D5', 'E5', 'F#5', 'G5', 'A5']
+    ].flatMap((row) => row.map((n, k) => [n, k === 0 || k === 3 ? 0.5 : 0.25]));
 
-    const parsed = parseMelody([...secA, ...secB, ...secC, ...secD]);
-    const canonCycle = (pat) => [
-      [['D3', 'A3', 'F#4'], 2, pat], [['A2', 'E3', 'C#4'], 2, pat],
-      [['B2', 'F#3', 'D4'], 2, pat], [['F#2', 'C#3', 'A3'], 2, pat],
-      [['G2', 'D3', 'B3'], 2, pat], [['D2', 'A2', 'F#3'], 2, pat],
-      [['G2', 'D3', 'B3'], 2, pat], [['A2', 'E3', 'C#4'], 2, pat]
-    ];
+    const parsed = parseMelody([...theme, ...eighths, ...sigh, ...fast, [['A4', 'D5', 'F#5'], 2, 'hd']]);
+
+    // Left hand: root, fifth, octave, tenth over the ground bass D A B F# G D G A
+    const ground = (vel) => [
+      ['D2', 'A2', 'D3', 'F#3'], ['A2', 'E3', 'A3', 'C#4'], ['B2', 'F#3', 'B3', 'D4'], ['F#2', 'C#3', 'F#3', 'A3'],
+      ['G2', 'D3', 'G3', 'B3'], ['D2', 'A2', 'D3', 'F#3'], ['G2', 'D3', 'G3', 'B3'], ['A2', 'E3', 'A3', 'C#4']
+    ].map((chord) => [chord, 2, 'arp8', vel]);
     const accomp = buildAccomp([
-      ...canonCycle('block'),
-      ...canonCycle('arp8'),
-      ...canonCycle('arp8'),
-      ...canonCycle('pulse8'),
-      [['D3', 'A3', 'D4'], 2, 'block']
+      ...ground(0.4), ...ground(0.44), ...ground(0.44), ...ground(0.46),
+      [['D2', 'A2', 'D3', 'F#3'], 2, 'block']
     ], 'piano');
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
@@ -670,7 +653,8 @@ window.MT = window.MT || {};
   window.MT.SONGS = [
     {
       id: 'canon',
-      previewBeat: 32,
+      previewBeat: 48,
+      foldQuick: true, // the fast variation is tapped in pairs below Master
       title: 'Canon in D',
       titleKo: '캐논 변주곡 (Canon in D)',
       artist: 'Johann Pachelbel',
@@ -905,11 +889,11 @@ window.MT = window.MT || {};
 
   /** Smallest note value the song is really built from: sets scroll distance per beat. */
   function rowBeatsOf(events) {
-    const quick = events.filter((e) => e.duration <= 0.26).length;
+    const quick = events.filter((e, i) => i > 0 && e.beat - events[i - 1].beat <= 0.26).length;
     return quick / events.length >= 0.3 ? 0.25 : 0.5;
   }
 
-  /** Easy mode: notes faster than an eighth are played automatically by the tile before them. */
+  /** Notes faster than an eighth are played automatically by the tile before them (Easy, and songs with foldQuick). */
   function foldQuickNotes(events) {
     const out = [];
     for (const e of events) {
@@ -926,7 +910,8 @@ window.MT = window.MT || {};
   window.MT.buildSongChart = function (song, loopIndex = 0, beatOffset = 0, diffId = 'normal') {
     const raw = song.compose();
     const mode = window.MT.getDifficultyMode(diffId);
-    const events = mode.foldQuick ? foldQuickNotes(raw.events) : raw.events;
+    const fold = mode.foldQuick || (song.foldQuick && mode.id !== 'master');
+    const events = fold ? foldQuickNotes(raw.events) : raw.events;
 
     // Seeded per song and loop so every chart is reproducible
     let seed = (song.id.split('').reduce((a, c) => a + c.charCodeAt(0) * 31, 7) + loopIndex * 997) >>> 0;
@@ -1019,11 +1004,22 @@ window.MT = window.MT || {};
     // Mirror every other endless loop so repeats feel fresh
     if (loopIndex % 2 === 1) tiles.forEach((t) => { t.lane = 3 - t.lane; });
 
+    // Without drums the left hand belongs to the tile it sits under and starts when that tile is
+    // tapped, so both hands always land together. With drums the backing stays on the clock.
+    const accomp = raw.accomp
+      .map((ev) => Object.assign({}, ev, { beat: ev.beat + beatOffset, tileBeat: null }))
+      .sort((a, b) => a.beat - b.beat);
+    if (!accomp.some((ev) => ev.drum)) {
+      let k = -1;
+      for (const ev of accomp) {
+        while (k + 1 < tiles.length && tiles[k + 1].beat <= ev.beat + 0.001) k++;
+        if (k >= 0) ev.tileBeat = tiles[k].beat;
+      }
+    }
+
     return {
       tiles,
-      accomp: raw.accomp
-        .map((ev) => Object.assign({}, ev, { beat: ev.beat + beatOffset }))
-        .sort((a, b) => a.beat - b.beat),
+      accomp,
       totalBeats: raw.totalBeats,
       rowBeats: rowBeatsOf(events)
     };

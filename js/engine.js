@@ -147,6 +147,8 @@ window.MT = window.MT || {};
       this.tiles = built.tiles;
       this.accomp = built.accomp;
       this.accompCursor = 0;
+      this.backTile = -1;  // beat of the tile the left hand is currently under
+      this.backShift = 0;  // how early (-) or late (+) that tile was tapped, in beats
       this.loopTotalBeats = built.totalBeats;
       this.rowBeats = built.rowBeats;
       this.nextLoopStartBeat = built.totalBeats + 2.0;
@@ -331,7 +333,6 @@ window.MT = window.MT || {};
           this.laneLastHitTime[lane] = this.visualTime;
           this.lastFrameTs = performance.now();
           this._hitTile(startTile, 'PERFECT', layout.judgeY - layout.tapTileH / 2);
-          this._scheduleAccomp();
         }
         return;
       }
@@ -456,6 +457,10 @@ window.MT = window.MT || {};
           when: window.MT.Audio.getTime() + f.dt / bps
         });
       }
+
+      const tapBeat = this._beatAt(performance.now());
+      this._startBacking(tile.beat, tapBeat);
+      this._scheduleAccomp(tapBeat);
 
       // Scoring (authentic Magic Tiles 3 combo scaling!)
       this.sectionHits += 1;
@@ -691,17 +696,40 @@ window.MT = window.MT || {};
       }
     }
 
-    _scheduleAccomp() {
+    /** Moves the left hand on to the given tile; leftovers of earlier tiles are dropped. */
+    _startBacking(tileBeat, nowBeat) {
+      if (tileBeat <= this.backTile) return;
+      this.backTile = tileBeat;
+      this.backShift = nowBeat - tileBeat;
+      for (;;) {
+        const ev = this.accomp[this.accompCursor];
+        if (!ev || ev.tileBeat === null || ev.tileBeat >= tileBeat) break;
+        this.accompCursor++;
+      }
+    }
+
+    /** @param tapBeat set when called from a tap: whatever is due sounds with it, not a frame later */
+    _scheduleAccomp(tapBeat = null) {
       const bps = this.getBps();
       const lookaheadBeats = 0.12 * bps;
       const frameTime = window.MT.Audio.ctxTimeAt(this.lastFrameTs);
       while (this.accompCursor < this.accomp.length) {
         const ev = this.accomp[this.accompCursor];
-        if (ev.beat > this.currentBeat + lookaheadBeats) break;
+        let beat = ev.beat;
+        if (ev.tileBeat !== null) {
+          if (ev.tileBeat > this.backTile) {
+            // Not tapped yet: give the player a moment, then carry on without them
+            if (this.currentBeat < ev.tileBeat + 0.22 * bps) break;
+            this._startBacking(ev.tileBeat, this.currentBeat);
+          }
+          beat += this.backShift;
+        }
+        if (beat > this.currentBeat + lookaheadBeats) break;
         this.accompCursor++;
-        const lateSec = (this.currentBeat - ev.beat) / bps;
+        const lateSec = (this.currentBeat - beat) / bps;
         if (lateSec > (ev.drum ? 0.06 : 0.25)) continue; // stale after a stall
-        const when = frameTime - lateSec;
+        const withTap = tapBeat !== null && ev.tileBeat !== null && Math.abs(beat - tapBeat) < 0.02;
+        const when = withTap ? window.MT.Audio.getTime() : frameTime - lateSec;
         if (ev.drum) {
           window.MT.Audio.playDrum(ev.drum, ev.vel ?? 0.72, when);
         } else if (ev.notes) {
