@@ -1,4 +1,4 @@
-// 14 songs (melody, left-hand harmony, drum grooves) and the 4-lane chart builder
+// 16 songs (melody, left-hand harmony, drum grooves) and the 4-lane chart builder
 window.MT = window.MT || {};
 
 (function () {
@@ -164,30 +164,156 @@ window.MT = window.MT || {};
     );
   }
 
-  // 2. Canon in D (Pachelbel) arranged for solo piano (1 bass chord = 2 beats):
-  // iconic theme in singing thirds, flowing quarter-note variation, sparkling broken-chord
-  // Canon arch, and the famous 16th-note climax — kept cleanly above a deep pedaled bass.
+  // Canon in D. Player-supplied solo harpsichord part, reduced for piano.
+  // One row per printed bar, one game beat per eighth. The second line is the
+  // quieter counterpoint. Bar 21 spans two pages, and the final chord is bar 57.
+  const ground = ['D4/2 A3 B3 F#3', 'G3/2 D3 G3 A3'];
+  const theme = ['F#5/2 E5 D5 C#5', 'B4/2 A4 B4 C#5'];
+  const answer = ['D5/2 C#5 B4 A4', 'G4/2 F#4 G4 E4'];
+  const running = ['D4/1 F#4 A4 G4 F#4 D4 F#4 E4', 'D4 B3 D4 A4 G4 B4 A4 G4'];
+  const fast = [
+    'A5/.5 F#5/.25 G5 A5/.5 F#5/.25 G5 A5 A4 B4 C#5 D5 E5 F#5 G5 F#5/.5 D5/.25 E5 F#5/.5 F#4/.25 G4 A4 B4 A4 G4 A4 F#4 G4 A4',
+    'G4/.5 B4/.25 A4 G4/.5 F#4/.25 E4 F#4 E4 D4 E4 F#4 G4 A4 B4 G4/.5 B4/.25 A4 B4/.5 C#5/.25 D5 A4 B4 C#5 D5 E5 F#5 G5 A5'
+  ];
+  const canonBars = [
+    [ground[0]], [ground[1]], [theme[0]], [theme[1]],
+    [answer[0], theme[0]], [answer[1], theme[1]],
+    [running[0], answer[0]], [running[1], answer[1]],
+    ['F#4 F#4 A4 C#5 D5 F#5 A5 A4', 'D4 D4 E4 G4 F#4 D4 F#4 E4'],
+    ['B4 G4 A4 A4 G4 B4 D5/1.5 C#5/.5', 'D4 B3 D4 F#4 G4 B4 A4 G4'],
+    // 11–18
+    ['D5/.5 C#5 D5 D4 E4 A4 C#5 F#4 D5 D5 F#5 B4 A5 F#5 A5 B5', 'F#4 D4 C#4 E4 D4 C#5 C#5 A4'],
+    ['G5/.5 F#5 E5 G5 F#5 E5 D5 C#5 B4 A4 D5/1 D5/1.5 C#5/.5', 'B4 G4 A4 F#4 D4 G4/.5 F#4 E4 G4 F#4 E4'],
+    ['D4/.5 E4 F#4 G4 A4 E4 A4 G4 F#4 B4 A4 G4 A4 G4 F#4 E4', 'D5/.5 C#5 D5 D4 C#4 A4 E4 - D4 D5 C#5 B4 C#5 F#5 A5 B5'],
+    ['D4/.5 B3 B4 C#5 D5 C#5 B4 A4 G4 F#4 E4 F#4 E4 G4 F#4 E4', 'G5/.5 F#5 E5 G5 F#5 E5 D5 C#5 B4 A4 G4 B4 A4 B4 A4 G4'],
+    ['D4/.5 E4 F#4 G4 A4 E4 A4 G4 F#4 B4 A4 G4 A4 G4 F#4 E4', 'F#4 F#5 E5/2 -/1 D5 F#5/2'],
+    ['D4/.5 B3 B4 C#5 D5 C#5 B4 A4 G4 F#4 E4 B4 A4 B4 A4 G4', 'B5/2 A5 B5 C#6'],
+    ['D6 F#5 E5/2 -/1 D5 F#5/2', 'F#4 D5 C#5/2 -/1 B4 D5/2'],
+    ['B5/2 A5 B5 C#6', 'D5/3 D5/1 D5 G5 E5 A5'],
+    [fast[0], 'D6 D5 C#5/2 -/1 B4 D5/2'],
+    [fast[1], 'D5/3 D5/1 D5 G5 E5 A5'],
+    // 21–24. The echo repeats the previous two bars under the moving thirds.
+    ['F#5/.5 D5/.25 E5 F#5/.5 D5/.25 E5 F#5 F#4 G4 A4 B4 C#5 D5 E5 D5/.5 B4/.25 C#5 D5/.5 D4/.25 E4 F#4 G4 F#4 E4 F#4 D4 E4 F#4', fast[0]],
+    ['B4/.5 D5/.25 C#5 B4/.5 A4/.25 G4 A4 G4 F#4 G4 A4 B4 C#5 D5 B4/.5 D5/.25 C#5 D5/.5 C#5/.25 D5 C#5 D5 E5 D5 E5 F#5 G5 A5', fast[1]],
+    ['F#5/.5 D5/.25 E5 F#5/.5 E5/.25 D5 E5 C#5 D5 E5 F#5 E5 D5 C#5 D5/.5 B4/.25 C#5 D5/.5 D4/.25 E4 F#4 G4 F#4 E4 F#4 D5 C#5 D5', 'D5 - C#5 - B4 - D5 -'],
+    ['B4/.5 D5/.25 C#5 B4/.5 A4/.25 G4 A4 G4 F#4 G4 A4 B4 C#5 D5 B4/.5 D5/.25 C#5 D5/.5 C#5/.25 B4 C#5 D5 E5 D5 C#5 D5 B4 C#5', 'D4 - D4 - D4 - E4 -'],
+    ['D5 A4 C#5 A4 B4 F#4 D5 A4'],
+    ['D4 G4 D4 F#4 D4 G4 E4 E5'],
+    ['F#5/.5 F#4 G4 F#4 E4 E5 F#5 E5 D5 F#4 D4 B4 A4 B3 A3 B3', '- A4 - A4 - F#4 - A4'],
+    ['C#4/.5 B4 C#5 B4 A4 B3 A3 B3 C#4 B4 A4 B4 C#5 C#4 B3 C#4', '- G4 - F#4 - G4 - E5'],
+    ['F#5/.5 D5 E5 D5 C#5 E5 F#5 E5 D5 B4 A4 B4 C#5 C#4 F#4 E4', 'D4/.5 F#4 G4 F#4 E4 C#4 D4 C#4 B3 F#4 D4 B3 A4 B3 A3 B3'],
+    ['D4/.5 D5 E5 G5 F#5 F#4 A4 F#5 D5 G5 F#5 G5 E5 A4 G4 A4', 'B3/.5 B4 C#5 B4 A4 B3 A3 B3 B3 B4 A4 B4 C#5 C#4 B3 C#4'],
+    ['F#4/.5 D5 E5 D5 C#5 A4 A4 A4 F#4 B4 A4 B4 C#5 F#4 A4 A4', 'D4/.5 A4 A4 A4 A4 C#4 D4 C#4 B3 F#4 F#4 F#4 A4 C#4 F#4 E4'],
+    ['G4/.5 D5 E5 G5 F#5 D5 D5 F#5 D5 G5 F#5 G5 E5 A4 E5 C#5', 'D4/.5 G4 G4 D5 D5 F#4 A4 D5 B4 D5 B4 B4 A4 A4 G4 A4'],
+    // 33–40
+    ['F#4/.5 A4 A4 A4 A4 A4 A4 A4 F#4 F#4 F#4 F#4 F#4 F#4 A4 A4', 'A4/.5 F#5 F#5 F#5 E5 E5 E5 E5 D5 D5 D5 D5 A5 A5 A5 A5'],
+    ['G4/.5 G4 G4 D5 D5 D5 D5 D5 D5 D5 B4 B4 A4 C#5 E5 C#5', 'B5/.5 B5 B5 B5 A5 A5 A5 A5 B5 B5 B5 B5 C#6 A4 C#5 C#5'],
+    ['A4/.5 D4/.25 E4 F#4/.5 D4 C#4 A4/.25 B4 D5/.5 C#5 B4 B3/.25 C#4 D4/.5 B3 C#4 A4/.25 G4 F#4/.5 E4', 'D5/.5 F#5 F#5 F#5 E5 E5 E5 E5 D5 D5 D5 D5 A5 A5 A5 A5'],
+    ['D4/.5 G4/.25 F#4 E4/.5 G4 F#4 D4/.25 E4 F#4/.5 A4 G4 B4/.25 A4 G4/.5 F#4 E4 A4/.25 G4 F#4/.5 E4', 'B5/.5 B5 B5 B5 A5 A5 A5 A5 B5 B5 B5 B5 C#6 C#5 C#5 C#5'],
+    ['D5/.5 D5/.25 C#5 D5/.5 F#4 A4 C#5/.25 D5 E5/.5 C#5 B4 D5/.25 E5 F#5/.5 D5 F#5 F#5/.25 E5 D5/.5 C#5', 'D4/.5 D4/.25 E4 F#4/.5 D4 C#4 A4/.25 B4 C#5/.5 A4 F#4 B3/.25 C#4 D4/.5 B3 C#4 A4/.25 G4 F#4/.5 E4'],
+    ['B4/.5 B4/.25 A4 B4/.5 C#5 D5 F#5/.25 E5 D5/.5 F#5 G5 D5/.25 C#5 B4/.5 B4 A4 A4/.25 G4 A4/.5 A4', 'D4/.5 G4/.25 F#4 E4/.5 G4 F#4 D4/.25 E4 F#4/.5 A4 G4 B4/.25 A4 G4/.5 F#4 E4 E4/.25 G4 F#4/.5 E4'],
+    ['A4/.5 D5/.25 C#5 D5/.5 F#4 A4 A4/.25 B4 C#5/.5 A4 F#4 D5/.25 E5 F#5/.5 D5 F#5 F#5/.25 E5 D5/.5 C#5', 'D4/2 -/1 A4 D4/2 -/1 A4'],
+    ['B4/.5 B4/.25 A4 B4/.5 C#5 D5 F#5/.25 E5 D5/.5 F#5 G5 D5/.25 C#5 B4/.5 B4 A4 E4 A4 A4', 'G4/2 A4 G4/1 D4 D4/1.5 C#4/.5'],
+    // 41–57
+    ['D4 D5 C#5 A4 B4/2 A4/1 A4', 'A4/2 -/2 D4/2 -/2'],
+    ['G4/1.5 E4/.5 A4/2 B4/1 D4 E4/1.5 E4/.5', 'D4/2 F#4 G4 -/1 D4/.5 C#4'],
+    ['F#4/1.5 F#5/.5 F#5 G5 F#5 E5 D5/1.5 D5/.5 D5 E5 D5 C#5', 'D4 D5 C#5/2 B4 A4'],
+    ['B4/2 D5 D5/.5 C5 B4 C5 A4/1.5 A4/.5', 'D4/1.5 E4/.5 F#4/2 B4 E4/1.5 E4/.5'],
+    ['A4/1.5 A5/.5 A5 B5 A5 G5 F#5/1.5 F#5/.5 F#5 G5 F#5 E5', 'F#4/1.5 F#5/.5 F#5 G5 F#5 E5 D5/1.5 D5/.5 D5 E5 D5 C#5'],
+    ['D5/.5 C5 B4 C5 D5/1.5 A4/.5 D5 C5 D5 C5 C5/1.5 C5/.5', 'B4/2 A4 G4 A4'],
+    ['D5/1.5 A5/.5 A5 B5 A5 G5 F#5/1.5 F#5/.5 F#5 G5 F#5 E5', 'A4 D5/2 C#5 B4 A4/1'],
+    ['D5/.5 C5 B4 C5 A4/1.5 A4/.5 G4/1 D5 C5/1.5 C5/.5', 'A4 B4 F#4 E4 - E4 E4/2'],
+    ['D5 F#5/2 E5/1 D5 D6/2 C#6/1', 'F#4 D5/2 C#5 B4/1 - A4/2'],
+    ['B5/2 D6/1 A5 B5/2 A5', '- G4 - F#4/2.5 E4/.5 E4/2'],
+    ['A5 F#5/2 E5/1 D5 D6 C#6/2', 'F#4/2 A4/1 G4 F#4 - F#5/1.5 E5/.5'],
+    ['B5/2 D6/1 A5 B5/2 A5', 'D5/3 D5/1 D5/2 C#5'],
+    ['A5/2 A4/1.5 G4/.5 B4/2 F#5/1.5 E5/.5', 'D5 D4 C#4 C#5 F#4 B3 A3 A4'],
+    ['D5 G5 F#5 D5 D5 B4 C#5 E5', 'G4/3 F#4/1 E4/2 E4'],
+    ['F#5 F#4 E4 E5 D5 D4 C#4 C#5', 'D5 D4 C#4 C#5 B4 B3 A3 A4'],
+    ['B4 B5 A5 A4 G4/1.5 E5/.5 D5/1 C#5', 'G4 G5 F#5 F#4 E4 B4 E4 A4'],
+    ['F#4+D5/8']
+  ];
+
   function songCanon() {
-    const right = `
-      D5+F#5/2 C#5+E5 B4+D5 A4+C#5 G4+B4 F#4+A4 G4+B4 A4+C#5
-      D5/1 F#5 A5 G5 F#5 D5 F#5 E5 D5 B4 D5 A5 G5 B5 A5 G5
-      F#5/.5 A5 D6 A5 E5 A5 C#6 A5 D5 F#5 B5 F#5 C#5 F#5 A5 F#5
-      B4 D5 G5 D5 A4 D5 F#5 D5 B4 D5 G5 B5 A5 B5 C#6 B5
-      A5/.5 F#5/.25 G5 A5/.5 F#5/.25 G5 A5 A4 B4 C#5 D5 E5 F#5 G5
-      F#5/.5 D5/.25 E5 F#5/.5 F#4/.25 G4 A4 B4 A4 G4 A4 F#4 G4 A4
-      G4/.5 B4/.25 A4 G4/.5 F#4/.25 E4 F#4 E4 D4 E4 F#4 G4 A4 B4
-      G4/.5 B4/.25 A4 B4/.5 C#5/.25 D5 A4 B4 C#5 D5 E5 F#5 G5 A5
-      F#5+A5+D6!/2`;
-    // Open 1-5-8-10 piano arpeggio across the ground bass (stays <= B3 so the right hand always sings)
-    const cello = `
-      D2/.5 A2 D3 F#3 A1 E2 A2 C#3 B1 F#2 B2 D3 F#2 C#3 F#3 A3
-      G2 D3 G3 B3 D2 A2 D3 F#3 G2 D3 G3 B3 A1 E2 A2 C#3`;
-    return piece(
-      right,
-      under([cello, cello, cello, cello, 'D2+A2+D3+F#3/2'].join(' '), { vel: 0.44, pedal: 2 })
-    );
+    const events = [], accomp = [];
+    canonBars.forEach(([melody, inner], i) => {
+      const start = i * 8;
+      const bar = parseMelody(line(melody), start);
+      if (bar.totalBeats !== start + 8) throw new Error('Canon bar ' + (i + 1));
+      events.push(...bar.events);
+      // The first two bars belong to the player's left hand. Do not double
+      // unisons when the two voices meet or cross later on.
+      const sounding = new Map(bar.events.map(e => [e.beat, new Set(e.notes)]));
+      function addPart(text, vel) {
+        for (const e of under(text, { vel })) {
+          e.beat += start;
+          const notes = sounding.get(e.beat) || new Set();
+          e.notes = e.notes.filter(n => !notes.has(n));
+          if (!e.notes.length) continue;
+          e.notes.forEach(n => notes.add(n));
+          sounding.set(e.beat, notes);
+          accomp.push(e);
+        }
+      }
+      if (i >= 2) {
+        let bass = ground[i % 2];
+        if (i === 8) bass = 'D4 - A3/2 B3 F#3';
+        if (i === 10) bass = 'D4/1.5 -/.5 A3/2 B3 F#3';
+        if (i === 36) bass = 'D4/.5 D4/1 -/.5 A3/2 B3/.5 B3/1 -/.5 F#3/2';
+        if (i === 52 || i === 54) bass = 'D4 - A3/2 B3/1 - F#3/2';
+        if (i === 56) bass = 'D3+D4/8';
+        addPart(bass, 0.57);
+      }
+      if (inner) addPart(inner, 0.43);
+    });
+    return { events, accomp, totalBeats: canonBars.length * 8 };
   }
 
+  // A shorter piano selection with the ground broken into chords. Keep the
+  // answer to the opening phrase and let the low violin line stay in register.
+  function songCanonPiano() {
+    const bass = `
+      D2/.5 A2 D3 F#3 A1 E2 A2 C#3 B1 F#2 B2 D3 F#2 C#3 F#3 A3
+      G2 D3 G3 B3 D2 A2 D3 F#3 G2 D3 G3 B3 A1 E2 A2 C#3`;
+    const right = [
+      ...theme, ...answer, ...running,
+      'F#4 D4 E4 C#5 D5 F#5 A5 A4', 'B4 G4 A4 F#4 D4 D5 D5/1.5 C#5/.5',
+      ...fast, 'F#5/1 F#4 E4 E5 D5 D4 C#4 C#5', canonBars[55][0],
+      'F#4+D5/4'
+    ];
+    return piece(right.join(' '), under([...Array(6).fill(bass), 'D2+A2+D3/4'].join(' '),
+      { vel: 0.42, pedal: 2 }));
+  }
+
+  // “We Are All Friends” — only the eight bars in the supplied violin/piano
+  // excerpt. The E in bar 3 ties over the entire fourth bar. The violins enter
+  // in bar 5; merge each tie into one attack, including the second violin.
+  function songFriendsEnding() {
+    const lead = `
+      G4+B4/1 C#5/.5 D5 - C#5 D5/1
+      F#4+A4/1 C#5/.5 D5 - C#5 D5/1
+      A4/.5 B4 C#5 D5 C#5 D5/1 E5/4.5
+      F#4/.5 A4 A4 A4/1 F#4/.5 A4/1
+      F#4/.5 A4 A4 A4/1 B4/.5 A4/1
+      D5/.5 D5 D5 - D5 D5 D5 -
+      D5 B4 B4 B4/1 A4/.5 B4/1`;
+    const bass = `
+      G3+D4/1 -/3 D3+A3/1 -/3
+      A2+C#3+E3/1 - A2/.5 B2/1 C#3/1 A3/.5 A3 A3 A3/2
+      D2+D3/1 -/3 C#2+C#3/1 -/3 C2+C3/1 -/3 B1+B2/1 -/3`;
+    const chords = `
+      -/16 -/1 D4+F#4+A4/2 D4+F#4+A4/1
+      -/1 C#4+F#4+A4/2 C#4+F#4+A4/1
+      -/1 D4+F#4+A4/2 D4+F#4+A4/1
+      -/1 B3+D4+G4/2 B3+D4+G4/1`;
+    const violin = `
+      -/16 D4/1 -/.5 D4/1 D4/.5 F#4/1
+      C#4/1 -/.5 C#4/1 E4/.5 F#4/1
+      A4/.5 A4 A4 - F#4 F#4 F#4 -
+      B4 G4 G4 G4/1 F#4/.5 G4/1`;
+    return piece(lead, under(bass, { vel: 0.51 }), under(chords, { vel: 0.38 }),
+      under(violin, { vel: 0.47 }));
+  }
   // 3. Für Elise, WoO 59 (Beethoven): the whole first part, one sixteenth = half a beat
   function songFurElise() {
     const right = `
@@ -562,9 +688,43 @@ window.MT = window.MT || {};
   window.MT.SONGS = [
     {
       id: 'canon',
-      previewBeat: 48,
-      title: 'Canon in D',
-      titleKo: '캐논 변주곡 (Canon in D)',
+      previewBeat: 144,
+      preserveScore: true,
+      title: 'Canon in D · 57 bars',
+      titleKo: '캐논 · 악보 57마디',
+      artist: 'Johann Pachelbel',
+      genre: 'classic',
+      difficulty: 'normal',
+      bpm: 108,
+      level: 1.5,
+      voice: 'grand',
+      accompStyle: 'piano',
+      theme: 'aurora',
+      featured: true,
+      compose: songCanon
+    },
+    {
+      id: 'friends_ending',
+      preserveScore: true,
+      previewBeat: 16,
+      title: 'We Are All Friends · 8 bars',
+      titleKo: '우리는 모두 친구 · 8마디',
+      artist: '포켓몬스터 엔딩',
+      genre: 'edm',
+      difficulty: 'easy',
+      bpm: 112,
+      level: 1.45,
+      voice: 'grand',
+      accompStyle: 'piano',
+      theme: 'sunset',
+      compose: songFriendsEnding
+    },
+    {
+      id: 'canon_piano',
+      preserveScore: true,
+      previewBeat: 64,
+      title: 'Canon in D · Piano',
+      titleKo: '캐논 · 피아노 소품',
       artist: 'Johann Pachelbel',
       genre: 'classic',
       difficulty: 'normal',
@@ -572,9 +732,8 @@ window.MT = window.MT || {};
       level: 1.5,
       voice: 'grand',
       accompStyle: 'piano',
-      theme: 'aurora',
-      featured: true,
-      compose: songCanon
+      theme: 'sakura',
+      compose: songCanonPiano
     },
     {
       id: 'sunset_friends',
@@ -764,7 +923,7 @@ window.MT = window.MT || {};
   ];
 
   // =========================================================================
-  // PLAYABLE DIFFICULTY PRESETS (User-selectable across all 14 songs!)
+  // PLAYABLE DIFFICULTY PRESETS (User-selectable across all 16 songs!)
   // =========================================================================
   window.MT.DIFFICULTY_MODES = {
     easy: {
@@ -918,7 +1077,7 @@ window.MT = window.MT || {};
       const isHold = !isFirst && ev.isHold && ev.duration >= 1.25 && gap >= 1.25;
 
       const roomy = !ev.isDouble && !isHold && gap >= 0.5;
-      const extra = roomy && (
+      const extra = roomy && !song.preserveScore && (
         (mode.extraDoubles && i % (mode.masterDensity ? 6 : 9) === 3) || (loopIndex >= 1 && i % 11 === 4)
       );
       const allowed = !isFirst && !mode.noDoubles &&

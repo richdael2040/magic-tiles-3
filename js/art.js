@@ -40,6 +40,27 @@ window.MT = window.MT || {};
       ${[90, 97, 104, 111].map((x, i) => `<path d="M${x} -10L${88 + i * 8} 124L${92 + i * 5.4} 174" stroke="${i % 2 ? '#fff' : '#ffeec2'}" stroke-width="${1.9 - i * 0.3}" fill="none"/>`).join('')}`;
     },
 
+    // Moonlight reflected on a row of piano keys
+    canon_piano: () => `<defs>${lin('bg', '#241850', '#f9a19e')}${lin('key', '#ffcdbd', '#fffdf5')}</defs>${bg()}${stars(44, 32, 105)}
+      <circle cx="125" cy="62" r="41" fill="#ffdbab" opacity=".2"/><circle cx="125" cy="62" r="33" fill="#fff2c8"/>
+      <path d="M0 108L45 67l45 39 20 -14 27 16 48 -44 26 30v110H0Z" fill="#5d427e"/>
+      <path d="M0 96Q52 88 104 115T200 90V200H0Z" fill="#281f4b"/>
+      <g transform="rotate(-11 100 146)">
+        ${times(10, i => `<rect x="${i*25-25}" y="122" width="24" height="105" rx="3" fill="url(#key)"/>`)}
+        ${[0,1,3,4,5,7,8].map(i => `<rect x="${i*25-6}" y="121" width="14" height="48" rx="2" fill="#231935"/>`).join('')}
+        <path d="M-20 120H230" stroke="#ef817c" stroke-width="4"/>
+      </g>`,
+
+    // A pair of singing stars for the short violin duet
+    friends_ending: () => `<defs>${lin('bg', '#3979df', '#85e5ef')}${lin('gold', '#fff591', '#ffa221')}${lin('pink', '#ffd1b6', '#ff6b78')}</defs>${bg()}${stars(18, 6, 68)}
+      <path fill="#fff" opacity=".88" d="M0 124Q18 103 43 138Q78 130 96 166Q126 141 151 153Q166 124 200 127V200H0Z"/>
+      ${['gold','pink'].map((c,i)=>`<g transform="translate(${i?139:61} ${i?112:91}) rotate(${i?13:-14})">
+        <path d="${starPath(0,0,56,32)}" fill="url(#${c})" stroke="white" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M-13 -4v5M13 -4v5M-6 7Q0 17 6 7" stroke="#452344" stroke-width="5" stroke-linecap="round" fill="none"/>
+      </g>`).join('')}
+      <path d="M122 46V21l29 -6v25" fill="none" stroke="#fff" stroke-width="5"/>
+      <g fill="white"><ellipse cx="117" cy="46" rx="8" ry="6"/><ellipse cx="146" cy="40" rx="8" ry="6"/></g>`,
+
     // A rose laid across piano keys
     fur_elise: () => `<defs>${lin('bg', '#f7a8bd', '#c4497e')}${lin('k', '#ffffff', '#e7d5e2')}${lin('r', '#ff6f8f', '#a8113f')}</defs>${bg()}
       <g transform="rotate(-14 100 100)"><rect x="-40" y="82" width="290" height="170" fill="#6b1f47" opacity=".35"/>

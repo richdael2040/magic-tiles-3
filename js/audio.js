@@ -367,8 +367,9 @@ window.MT = window.MT || {};
         const midi = noteToMidi(n);
         if (voice === 'rhodes') return this._rhodes(midi, vel, dur, hold, when);
         if (voice === 'edm') return this._lead(midi, vel, dur, hold, when);
-        // Let quick notes ring on a little, as with the sustain pedal down
-        return this._piano(midi, vel, hold ? dur + 0.15 : clamp(dur * 1.7, 0.5, 3), when, this.melodyBus);
+        // Give scored runs a shorter release so consecutive sixteenths stay distinct.
+        const ring = opts.preserveScore ? clamp(dur * 1.12, 0.15, 3) : clamp(dur * 1.7, 0.5, 3);
+        return this._piano(midi, vel, hold ? dur + 0.15 : ring, when, this.melodyBus);
       });
       // As with the pedal down, a piano note rings on when the key is let go early
       const synth = voice === 'rhodes' || voice === 'edm';
@@ -753,7 +754,7 @@ window.MT = window.MT || {};
       const cap = MAX_VOICES;
       const jobs = [];
       raw.events.filter((e) => inRange(e.beat)).forEach((e) => jobs.push([e.beat, (when) => this.playMelody(e.notes, {
-        voice: song.voice, duration: e.duration * spb, velocity: 0.8, isHold: e.isHold, when
+        voice: song.voice, preserveScore: song.preserveScore, duration: e.duration * spb, velocity: 0.8, isHold: e.isHold, when
       })]));
       raw.accomp.filter((e) => inRange(e.beat)).forEach((e) => jobs.push([e.beat, (when) => {
         if (e.drum) this.playDrum(e.drum, e.vel, when);

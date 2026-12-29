@@ -439,21 +439,24 @@ window.MT = window.MT || {};
       // Play tile melody note(s) immediately with zero latency!
       const voiceHandle = window.MT.Audio.playMelody(tile.notes, {
         voice: this.song.voice,
-        duration: Math.max(0.28, durSec),
+        preserveScore: this.song.preserveScore,
+        duration: this.song.preserveScore ? durSec : Math.max(0.28, durSec),
         velocity: vel,
         isHold: tile.isHold
       });
+      // Use the same pace estimate for the notes inside a tap and the backing.
+      const tapBeat = this._beatAt(performance.now());
+      this._learnTiming(tile, (tapBeat - tile.beat) / bps);
       for (const f of tile.follow) {
         window.MT.Audio.playMelody(f.notes, {
           voice: this.song.voice,
-          duration: Math.max(0.2, f.duration / bps),
+          preserveScore: this.song.preserveScore,
+          duration: this.song.preserveScore ? f.duration / bps : Math.max(0.2, f.duration / bps),
           velocity: vel * 0.8,
           when: window.MT.Audio.getTime() + (f.dt * this.pace) / bps
         });
       }
 
-      const tapBeat = this._beatAt(performance.now());
-      this._learnTiming(tile, (tapBeat - tile.beat) / bps);
       this._scheduleAccomp(tapBeat);
 
       // Scoring (authentic Magic Tiles 3 combo scaling!)
