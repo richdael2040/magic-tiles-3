@@ -4,6 +4,8 @@ window.MT = window.MT || {};
 
 (function () {
   const $ = (id) => document.getElementById(id);
+  const icon = (name, cls = '') => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const EQ = '<span class="eq"><i></i><i></i><i></i><i></i></span>';
 
   function codeToLabel(code, key) {
     if (code.startsWith('Key')) return code.slice(3);
@@ -24,8 +26,9 @@ window.MT = window.MT || {};
       this.reviveTimer = null;
       this.reviveRemaining = 5;
       this.toastTimer = null;
-      this.scorePopTimer = null;
       this.hudCrownMode = false;
+      this.themeArt = {};
+      this.launchToken = 0;
 
       this._bindEvents();
       this.applyLanguage();
@@ -41,9 +44,15 @@ window.MT = window.MT || {};
           const tab = btn.dataset.tab;
           document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b === btn));
           document.querySelectorAll('.lobby-tab').forEach((el) => el.classList.toggle('active', el.id === `tab-${tab}`));
+          this._stopPreview();
+          this._syncHeader();
           if (tab === 'challenge') this.renderStats();
           if (tab === 'themes') this.renderCustomizers();
         });
+      });
+
+      document.querySelectorAll('.lobby-tab').forEach((tab) => {
+        tab.addEventListener('scroll', () => this._syncHeader(), { passive: true });
       });
 
       // Header quick mute & settings
@@ -68,7 +77,7 @@ window.MT = window.MT || {};
       });
 
       // Featured play button
-      $('btn-featured-play').addEventListener('click', () => {
+      $('featured-card').addEventListener('click', () => {
         const featured = window.MT.SONGS.find((s) => s.featured) || window.MT.SONGS[0];
         this.launchSong(featured);
       });
@@ -317,7 +326,7 @@ window.MT = window.MT || {};
 
     syncMuteButton() {
       const s = window.MT.Store.getSettings();
-      $('btn-sound-quick').textContent = s.muted || s.masterVol === 0 ? '🔇' : '🔊';
+      $('sound-icon').setAttribute('href', s.muted || s.masterVol === 0 ? '#i-mute' : '#i-sound');
     }
 
     syncHelperKeys() {
@@ -368,14 +377,33 @@ window.MT = window.MT || {};
       const song = window.MT.SONGS.find((s) => s.featured) || window.MT.SONGS[0];
       const rec = window.MT.Store.getRecord(song.id);
       const lang = window.MT.Store.getSettings().lang;
-      $('featured-title').textContent = lang === 'ko' ? song.titleKo : song.title;
+      $('featured-art').src = window.MT.coverUrl(song.id);
+      $('featured-title').textContent = lang === 'ko' ? song.titleKo.replace(/ \(.*\)$/, '') : song.title;
       $('featured-artist').textContent = `${song.artist} · ${song.bpm} BPM`;
-      $('featured-diff').textContent = song.difficulty.toUpperCase();
-      $('featured-diff').className = `diff-pill diff-${song.difficulty}`;
-      $('featured-best').textContent = `BEST ${rec.bestScore.toLocaleString()}`;
+      $('featured-best').textContent = rec.bestScore > 0 ? `BEST ${rec.bestScore.toLocaleString()}` : '';
+      this._setAmbient(song);
 
       const daily = this._getDailySong();
+      $('daily-art').dataset.cover = daily.id;
       $('daily-song-label').textContent = lang === 'ko' ? daily.titleKo : daily.title;
+      document.querySelectorAll('[data-cover]').forEach((img) => { img.src = window.MT.coverUrl(img.dataset.cover); });
+    }
+
+    /** The header turns opaque once the list scrolls beneath it. */
+    _syncHeader() {
+      const tab = document.querySelector('.lobby-tab.active');
+      const limit = tab.id === 'tab-songs' ? 230 : 8;
+      document.querySelector('.lobby-header').classList.toggle('solid', tab.scrollTop > limit);
+    }
+
+    _setAmbient(song) {
+      $('ambient-art').src = window.MT.coverUrl(song.id);
+    }
+
+    _stopPreview() {
+      if (window.MT.Audio.previewSongId === null) return;
+      window.MT.Audio.stopPreview();
+      this.renderSongList();
     }
 
     renderSongList() {
@@ -410,45 +438,34 @@ window.MT = window.MT || {};
         const card = document.createElement('div');
         card.className = `song-card${isPrev ? ' previewing' : ''}`;
 
-        const starsHtml = [1, 2, 3]
-          .map((i) => `<span class="mini-star${rec.stars >= i ? ' earned' : ''}">★</span>`)
-          .join('');
-        const crownsHtml =
-          rec.stars >= 3
-            ? [1, 2, 3].map((i) => `<span class="mini-crown${rec.crowns >= i ? ' earned' : ''}">👑</span>`).join('')
-            : '';
-
+        const award = (name, have) => [1, 2, 3].map((i) => icon(name, have >= i ? 'on' : '')).join('');
         card.innerHTML = `
-          <div class="song-cover" style="background: ${song.cover}" title="Preview">
-            <span>${isPrev ? '🔊' : song.icon}</span>
-            <span class="song-cover-badge">${song.bpm}</span>
-          </div>
+          <button class="song-cover" aria-label="${window.MT.t('preview')}">
+            <img src="${window.MT.coverUrl(song.id)}" alt="" />
+            <span class="tag">${isPrev ? EQ : icon('sound')}</span>
+          </button>
           <div class="song-meta">
-            <div class="song-title-row">
-              <span class="song-name">${lang === 'ko' ? song.titleKo : song.title}</span>
-            </div>
-            <div class="song-artist">${song.artist}</div>
+            <div class="song-name">${lang === 'ko' ? song.titleKo : song.title}</div>
+            <div class="song-artist">${song.artist} · ${song.bpm} BPM</div>
             <div class="song-badges">
-              <span class="diff-pill diff-${song.difficulty}">${song.difficulty}</span>
-              <span class="song-awards-mini">${starsHtml}${crownsHtml}</span>
-              ${rec.bestScore > 0 ? `<span class="song-best-mini">${rec.bestScore.toLocaleString()}</span>` : ''}
+              <span class="lv lv-${song.difficulty}">${window.MT.t(`diff_${song.difficulty}`)}</span>
+              <span class="awards-mini">${award('star', rec.stars)}</span>
+              ${rec.crowns > 0 ? `<span class="awards-mini">${award('crown', rec.crowns)}</span>` : ''}
+              ${rec.bestScore > 0 ? `<span class="song-best">${rec.bestScore.toLocaleString()}</span>` : ''}
             </div>
           </div>
-          <div class="song-actions">
-            <button class="btn-fav${fav ? ' active' : ''}" aria-label="Favorite">${fav ? '♥' : '♡'}</button>
-            <button class="btn-play-pill">${window.MT.t('play')}</button>
-          </div>
+          <button class="btn-fav${fav ? ' active' : ''}" aria-label="Favorite" aria-pressed="${fav}">${icon('heart')}</button>
+          <button class="btn-round" aria-label="${window.MT.t('play')}">${icon('play')}</button>
         `;
 
-        // Tap cover to toggle 5s musical preview!
+        // The cover previews the song; the rest of the row plays it
         card.querySelector('.song-cover').addEventListener('click', (e) => {
           e.stopPropagation();
           if (window.MT.Audio.previewSongId === song.id) {
-            window.MT.Audio.stopPreview();
-            this.renderSongList();
+            this._stopPreview();
           } else {
-            this.showToast(window.MT.t('preview_playing'));
             window.MT.Audio.startPreview(song, () => this.renderSongList());
+            this._setAmbient(song);
             this.renderSongList();
           }
         });
@@ -460,10 +477,7 @@ window.MT = window.MT || {};
           this.renderSongList();
         });
 
-        card.querySelector('.btn-play-pill').addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.launchSong(song);
-        });
+        card.addEventListener('click', () => this.launchSong(song));
 
         container.appendChild(card);
       }
@@ -486,13 +500,12 @@ window.MT = window.MT || {};
       themeGrid.innerHTML = '';
       for (const key of Object.keys(window.MT.THEMES)) {
         const th = window.MT.THEMES[key];
-        const el = document.createElement('div');
+        const el = document.createElement('button');
         el.className = `theme-tile${s.theme === th.id ? ' active' : ''}`;
-        el.style.background = th.preview;
         el.innerHTML = `
-          <span class="theme-check">✓</span>
-          <span class="theme-tile-name">${lang === 'ko' ? th.nameKo : th.nameEn}</span>
-          <span class="theme-tile-sub">${lang === 'ko' ? th.subKo : th.subEn}</span>
+          <span class="theme-art" style="background-image:url(${this._themeArt(th.id)})"><span class="theme-check">${icon('check')}</span></span>
+          <span class="theme-name">${lang === 'ko' ? th.nameKo : th.nameEn}</span>
+          <span class="theme-sub">${lang === 'ko' ? th.subKo : th.subEn}</span>
         `;
         el.addEventListener('click', () => {
           window.MT.Audio.playUiClick();
@@ -509,11 +522,8 @@ window.MT = window.MT || {};
         const btn = document.createElement('button');
         btn.className = `choice-chip${s.tileStyle === ts.id ? ' active' : ''}`;
         btn.innerHTML = `
-          <span class="choice-chip-icon">${ts.icon}</span>
-          <span>
-            <span class="choice-chip-title">${lang === 'ko' ? ts.nameKo : ts.nameEn}</span>
-            <span class="choice-chip-sub">${lang === 'ko' ? ts.subKo : ts.subEn}</span>
-          </span>
+          <span class="tile-swatch" style="background:linear-gradient(${ts.tapTop},${ts.tapBot});border-color:${ts.tapBorder}"></span>
+          <span><b>${lang === 'ko' ? ts.nameKo : ts.nameEn}</b><small>${lang === 'ko' ? ts.subKo : ts.subEn}</small></span>
         `;
         btn.addEventListener('click', () => {
           window.MT.Audio.playUiClick();
@@ -530,11 +540,7 @@ window.MT = window.MT || {};
         const btn = document.createElement('button');
         btn.className = `choice-chip${s.instrument === inst.id ? ' active' : ''}`;
         btn.innerHTML = `
-          <span class="choice-chip-icon">${inst.icon}</span>
-          <span>
-            <span class="choice-chip-title">${lang === 'ko' ? inst.nameKo : inst.nameEn}</span>
-            <span class="choice-chip-sub">${lang === 'ko' ? inst.subKo : inst.subEn}</span>
-          </span>
+          <span><b>${lang === 'ko' ? inst.nameKo : inst.nameEn}</b><small>${lang === 'ko' ? inst.subKo : inst.subEn}</small></span>
         `;
         btn.addEventListener('click', () => {
           window.MT.Store.updateSettings({ instrument: inst.id });
@@ -549,6 +555,31 @@ window.MT = window.MT || {};
       }
     }
 
+    /** Small rendering of the real stage scenery; "auto" shows two of them side by side. */
+    _themeArt(id) {
+      if (!this.themeArt[id]) {
+        let cv;
+        if (id === 'auto') {
+          cv = document.createElement('canvas');
+          cv.width = 260;
+          cv.height = 460;
+          const c = cv.getContext('2d');
+          c.drawImage(window.MT.paintScene('sunset', false, 260, 460, 1), 0, 0);
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(190, 0);
+          c.lineTo(70, 460);
+          c.lineTo(0, 460);
+          c.clip();
+          c.drawImage(window.MT.paintScene('aurora', false, 260, 460, 1), 0, 0);
+        } else {
+          cv = window.MT.paintScene(id, false, 260, 460, 1);
+        }
+        this.themeArt[id] = cv.toDataURL('image/jpeg', 0.86);
+      }
+      return this.themeArt[id];
+    }
+
     // ==================== GAME FLOW ====================
     launchSong(song, opts = {}) {
       this.currentSong = song;
@@ -556,6 +587,7 @@ window.MT = window.MT || {};
       this.hudCrownMode = false;
 
       window.MT.Audio.stopPreview();
+      if (document.activeElement) document.activeElement.blur(); // a focused field would swallow the lane keys
       $('overlay-pause').classList.add('hidden');
       $('overlay-revive').classList.add('hidden');
       $('overlay-results').classList.add('hidden');
@@ -570,13 +602,26 @@ window.MT = window.MT || {};
       // Reset milestones to stars
       this._setMilestoneMode(false, 0);
 
-      requestAnimationFrame(() => {
+      this._setAmbient(song);
+      window.MT.Audio.ensureContext(); // inside the click, so browsers allow sound
+
+      // Wait for the piano samples, but never hold the game up for long
+      const token = ++this.launchToken;
+      const ready = window.MT.Audio.pianoReady
+        ? Promise.resolve()
+        : Promise.race([window.MT.Audio.loadPiano(), new Promise((r) => setTimeout(r, 6000))]);
+      this.engine.stop();
+      $('game-loading').classList.toggle('hidden', window.MT.Audio.pianoReady);
+      ready.then(() => requestAnimationFrame(() => {
+        if (token !== this.launchToken) return;
         this.engine.startSong(song, opts);
-      });
+        $('game-loading').classList.add('hidden');
+      }));
     }
 
     returnToLobby() {
       this._clearReviveTimer();
+      this.launchToken++;
       this.engine.stop();
       $('overlay-pause').classList.add('hidden');
       $('overlay-revive').classList.add('hidden');
@@ -590,19 +635,19 @@ window.MT = window.MT || {};
       const scoreEl = $('hud-score');
       scoreEl.textContent = data.score.toLocaleString();
       if (data.scorePop) {
+        scoreEl.classList.remove('pop');
+        void scoreEl.offsetWidth; // restart the animation
         scoreEl.classList.add('pop');
-        clearTimeout(this.scorePopTimer);
-        this.scorePopTimer = setTimeout(() => scoreEl.classList.remove('pop'), 85);
       }
 
       $('hud-speed').textContent = `${data.speed.toFixed(data.speed % 1 === 0 ? 1 : 2)}x`;
       if (data.diffBadge) {
         const dp = $('hud-diff-pill');
         dp.textContent = data.diffBadge;
-        dp.className = `hud-diff-pill ${data.diffBadge.toLowerCase()}`;
+        dp.className = `hud-diff ${data.diffBadge.toLowerCase()}`;
       }
       $('hud-mode-badge').classList.toggle('hidden', !data.noFail);
-      $('progress-fill').style.width = `${Math.round(data.progress * 100)}%`;
+      $('progress-fill').style.width = `${(data.progress * 100).toFixed(1)}%`;
 
       if (data.forceMilestone || data.isCrownStage !== this.hudCrownMode) {
         this.hudCrownMode = data.isCrownStage;
@@ -612,12 +657,14 @@ window.MT = window.MT || {};
 
     _setMilestoneMode(isCrown, count) {
       $('progress-fill').classList.toggle('crown-mode', isCrown);
-      $('hud-phase-label').textContent = window.MT.t(isCrown ? 'stage_crown' : 'stage_normal');
       for (let i = 1; i <= 3; i++) {
         const el = $(`ms-${i}`);
-        el.classList.toggle('crown', isCrown);
+        const name = isCrown ? 'crown' : 'star';
+        if (el.dataset.icon !== name) {
+          el.dataset.icon = name;
+          el.innerHTML = icon(name);
+        }
         el.classList.toggle('reached', count >= i);
-        el.querySelector('.ms-icon').textContent = isCrown ? '👑' : '★';
       }
     }
 
@@ -661,10 +708,11 @@ window.MT = window.MT || {};
       const saved = window.MT.Store.saveRun(summary.song.id, summary);
       const lang = window.MT.Store.getSettings().lang;
 
+      $('result-art').src = window.MT.coverUrl(summary.song.id);
       $('result-song-title').textContent = lang === 'ko' ? summary.song.titleKo : summary.song.title;
       $('result-song-artist').textContent = summary.song.artist;
       $('result-new-best').classList.toggle('hidden', !saved.isNewBest);
-      $('result-best-line').textContent = `BEST ${saved.record.bestScore.toLocaleString()}`;
+      $('result-best-line').textContent = saved.isNewBest ? '' : `BEST ${saved.record.bestScore.toLocaleString()}`;
 
       $('res-perfect').textContent = summary.perfect.toLocaleString();
       $('res-great').textContent = summary.great.toLocaleString();
@@ -673,29 +721,40 @@ window.MT = window.MT || {};
       $('res-acc').textContent = `${summary.accuracy}%`;
       $('res-speed').textContent = `${summary.peakSpeed.toFixed(2)}x`;
 
-      // Animate Stars & Crowns stamp-in
-      const starEls = $('result-stars-row').querySelectorAll('.award-star');
+      // Delayed steps must not leak into the next song if the player leaves quickly
+      const token = this.launchToken;
+      const later = (fn, ms) => setTimeout(() => token === this.launchToken && fn(), ms);
+
+      const counts = [summary.perfect, summary.great, summary.cool];
+      [...$('result-bar').children].forEach((el, i) => {
+        el.hidden = !counts[i];
+        el.style.flexGrow = 0;
+        later(() => { el.style.flexGrow = counts[i]; }, 200);
+      });
+
+      // Stamp stars and crowns in one by one
+      const starEls = $('result-stars-row').querySelectorAll('.award');
       starEls.forEach((el) => el.classList.remove('earned'));
       starEls.forEach((el, idx) => {
         if (summary.stars > idx) {
-          setTimeout(() => {
+          later(() => {
             el.classList.add('earned');
-            window.MT.Audio.playTick(false);
-          }, 180 + idx * 180);
+            window.MT.Audio.playAward(idx);
+          }, 280 + idx * 260);
         }
       });
 
       const crownRow = $('result-crowns-row');
       crownRow.classList.toggle('hidden', summary.stars < 3);
-      const crownEls = crownRow.querySelectorAll('.award-crown');
+      const crownEls = crownRow.querySelectorAll('.award');
       crownEls.forEach((el) => el.classList.remove('earned'));
       if (summary.stars >= 3) {
         crownEls.forEach((el, idx) => {
           if (summary.crowns > idx) {
-            setTimeout(() => {
+            later(() => {
               el.classList.add('earned');
               window.MT.Audio.playCrown();
-            }, 720 + idx * 200);
+            }, 1100 + idx * 280);
           }
         });
       }
@@ -704,7 +763,7 @@ window.MT = window.MT || {};
       const scoreEl = $('result-score');
       const target = summary.score;
       const start = performance.now();
-      const dur = 680;
+      const dur = 900;
       const animScore = (now) => {
         const p = Math.min(1, (now - start) / dur);
         const eased = 1 - Math.pow(1 - p, 3);

@@ -1,5 +1,4 @@
-// 12 Curated Magic Tiles 3 Songs with accurate melodies, left-hand harmonies,
-// EDM drum grooves, and ergonomic collision-free 4-lane Magic Tiles choreography
+// 12 songs (melody, left-hand harmony, drum grooves) and the 4-lane chart builder
 window.MT = window.MT || {};
 
 (function () {
@@ -671,18 +670,16 @@ window.MT = window.MT || {};
   window.MT.SONGS = [
     {
       id: 'canon',
+      previewBeat: 32,
       title: 'Canon in D',
       titleKo: '캐논 변주곡 (Canon in D)',
       artist: 'Johann Pachelbel',
       genre: 'classic',
       difficulty: 'normal',
       bpm: 82,
-      basePxPerBeat: 158,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'aurora',
-      icon: '🎻',
-      cover: 'linear-gradient(135deg, #38bdf8, #6366f1)',
       featured: true,
       compose: songCanon
     },
@@ -694,92 +691,79 @@ window.MT = window.MT || {};
       genre: 'classic',
       difficulty: 'normal',
       bpm: 88,
-      basePxPerBeat: 152,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sakura',
-      icon: '🎹',
-      cover: 'linear-gradient(135deg, #f472b6, #a855f7)',
       compose: songFurElise
     },
     {
       id: 'faded_horizons',
+      previewBeat: 28,
       title: 'Faded Horizons',
       titleKo: 'Faded Horizons (EDM 피아노)',
       artist: 'Magic Studio',
       genre: 'edm',
       difficulty: 'normal',
       bpm: 80,
-      basePxPerBeat: 170,
       voice: 'rhodes',
       accompStyle: 'edm',
       theme: 'neon',
-      icon: '🎧',
-      cover: 'linear-gradient(135deg, #0ea5e9, #9333ea)',
       compose: songFadedHorizons
     },
     {
       id: 'twinkle',
+      previewBeat: 48,
       title: 'Twinkle Star Variations',
       titleKo: '작은 별 변주곡 (입문 추천)',
       artist: 'W. A. Mozart',
       genre: 'classic',
       difficulty: 'easy',
       bpm: 82,
-      basePxPerBeat: 145,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'aurora',
-      icon: '⭐',
-      cover: 'linear-gradient(135deg, #22d3ee, #3b82f6)',
       compose: songTwinkle
     },
     {
       id: 'neon_rush',
+      previewBeat: 28,
       title: 'Neon Rush',
       titleKo: 'Neon Rush (Electro House)',
       artist: 'Magic Studio',
       genre: 'edm',
       difficulty: 'hard',
       bpm: 96,
-      basePxPerBeat: 168,
       voice: 'edm',
       accompStyle: 'edm',
       theme: 'neon',
-      icon: '⚡',
-      cover: 'linear-gradient(135deg, #ec4899, #6366f1)',
       compose: songNeonRush
     },
     {
       id: 'turkish_march',
+      previewBeat: 42,
       title: 'Turkish March',
       titleKo: '터키 행진곡 (Rondo Alla Turca)',
       artist: 'W. A. Mozart',
       genre: 'classic',
       difficulty: 'hard',
       bpm: 88,
-      basePxPerBeat: 164,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sunset',
-      icon: '🥁',
-      cover: 'linear-gradient(135deg, #fb923c, #db2777)',
       compose: songTurkishMarch
     },
     {
       id: 'swan_lake',
+      previewBeat: 32,
       title: 'Swan Lake Theme',
       titleKo: '백조의 호수 (Swan Lake)',
       artist: 'P. I. Tchaikovsky',
       genre: 'classic',
       difficulty: 'normal',
       bpm: 86,
-      basePxPerBeat: 152,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'emerald',
-      icon: '🦢',
-      cover: 'linear-gradient(135deg, #14b8a6, #0ea5e9)',
       compose: songSwanLake
     },
     {
@@ -790,44 +774,37 @@ window.MT = window.MT || {};
       genre: 'classic',
       difficulty: 'easy',
       bpm: 72,
-      basePxPerBeat: 148,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sunset',
-      icon: '🌙',
-      cover: 'linear-gradient(135deg, #8b5cf6, #f472b6)',
       compose: songNocturne
     },
     {
       id: 'hungarian_5',
+      previewBeat: 32,
       title: 'Hungarian Dance No. 5',
       titleKo: '헝가리 무곡 5번',
       artist: 'Johannes Brahms',
       genre: 'classic',
       difficulty: 'hard',
       bpm: 92,
-      basePxPerBeat: 162,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sunset',
-      icon: '🔥',
-      cover: 'linear-gradient(135deg, #ef4444, #f59e0b)',
       compose: songHungarian5
     },
     {
       id: 'moonlight_3',
+      previewBeat: 16,
       title: 'Moonlight Sonata 3rd Mov.',
       titleKo: '월광 소나타 3악장',
       artist: 'Ludwig van Beethoven',
       genre: 'extreme',
       difficulty: 'extreme',
       bpm: 96,
-      basePxPerBeat: 176,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'neon',
-      icon: '🌩️',
-      cover: 'linear-gradient(135deg, #312e81, #be185d)',
       compose: songMoonlight3
     },
     {
@@ -838,28 +815,23 @@ window.MT = window.MT || {};
       genre: 'extreme',
       difficulty: 'extreme',
       bpm: 100,
-      basePxPerBeat: 180,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'emerald',
-      icon: '🐝',
-      cover: 'linear-gradient(135deg, #eab308, #10b981)',
       compose: songBumblebee
     },
     {
       id: 'la_campanella',
+      previewBeat: 16,
       title: 'La Campanella',
       titleKo: '라 캄파넬라 (리스트)',
       artist: 'Franz Liszt',
       genre: 'extreme',
       difficulty: 'extreme',
       bpm: 94,
-      basePxPerBeat: 174,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sakura',
-      icon: '🔔',
-      cover: 'linear-gradient(135deg, #f43f5e, #8b5cf6)',
       compose: songLaCampanella
     }
   ];
@@ -872,6 +844,7 @@ window.MT = window.MT || {};
       id: 'easy',
       speedMult: 0.78,
       noDoubles: true,
+      foldQuick: true,
       extraDoubles: false,
       perfectMs: 145,
       greatMs: 270,
@@ -924,153 +897,135 @@ window.MT = window.MT || {};
   };
 
   // =========================================================================
-  // INTELLIGENT 4-LANE MAGIC TILES CHOREOGRAPHY BUILDER
-  // Guarantees playable ergonomic motion, pitch-contour lane flow, zero lane
-  // collisions, authentic hold bars, and dramatic double-chord pairs!
+  // CHART BUILDER
+  // Follows the melodic contour across four lanes. Two rules keep it readable: a tile never
+  // shares a lane with the tile before it, and `gap` (beats until the next tile) caps the
+  // drawn height, so no two tiles can ever overlap on screen.
   // =========================================================================
+
+  /** Smallest note value the song is really built from: sets scroll distance per beat. */
+  function rowBeatsOf(events) {
+    const quick = events.filter((e) => e.duration <= 0.26).length;
+    return quick / events.length >= 0.3 ? 0.25 : 0.5;
+  }
+
+  /** Easy mode: notes faster than an eighth are played automatically by the tile before them. */
+  function foldQuickNotes(events) {
+    const out = [];
+    for (const e of events) {
+      const prev = out[out.length - 1];
+      if (prev && !e.isHold && e.beat - prev.beat < 0.49) {
+        prev.follow.push({ dt: e.beat - prev.beat, notes: e.notes, duration: e.duration });
+      } else {
+        out.push(Object.assign({ follow: [] }, e));
+      }
+    }
+    return out;
+  }
+
   window.MT.buildSongChart = function (song, loopIndex = 0, beatOffset = 0, diffId = 'normal') {
     const raw = song.compose();
-    const events = raw.events;
-    const diffMode = window.MT.getDifficultyMode(diffId);
+    const mode = window.MT.getDifficultyMode(diffId);
+    const events = mode.foldQuick ? foldQuickNotes(raw.events) : raw.events;
 
-    const tiles = [];
-    // Track when each lane becomes free (in beats) so tiles NEVER overlap in the same lane
-    const laneFreeAt = [-10, -10, -10, -10];
-    let lastLane = 1;
-    let lastMidi = 64;
-    let nextId = loopIndex * 10000 + 1;
-
-    // Seeded deterministic PRNG per song+loop so charts feel authored and consistent!
+    // Seeded per song and loop so every chart is reproducible
     let seed = (song.id.split('').reduce((a, c) => a + c.charCodeAt(0) * 31, 7) + loopIndex * 997) >>> 0;
-    function rand() {
+    const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 4294967296;
-    }
+    };
 
-    function pickFreeLane(targetLane, beat, avoidLane = -1) {
-      const candidates = [0, 1, 2, 3].filter((l) => l !== avoidLane && laneFreeAt[l] <= beat + 0.001);
-      if (!candidates.length) {
-        // Fallback: pick whichever lane clears soonest
-        let best = 0;
-        for (let l = 1; l < 4; l++) {
-          if (l !== avoidLane && laneFreeAt[l] < laneFreeAt[best]) best = l;
-        }
-        return best;
+    const tiles = [];
+    let nextId = loopIndex * 10000 + 1;
+    let busy = [];        // lanes used by the previous event
+    let lastLane = 1;
+    let lastMidi = null;
+    const history = [];
+
+    function pickSingle(midi) {
+      const delta = lastMidi === null ? 1 : midi - lastMidi;
+      let target;
+      if (delta === 0) target = lastLane + 2;                                  // repeated note: switch hands
+      else target = lastLane + Math.sign(delta) * (Math.abs(delta) > 7 ? 2 : 1); // runs climb like stairs
+      target = (target + 4) % 4;
+      // Break up long two-lane trills
+      const recent = history.slice(-8);
+      if (recent.length === 8 && new Set(recent).size <= 2) {
+        const fresh = [0, 1, 2, 3].filter((l) => !recent.includes(l));
+        target = fresh[Math.floor(rand() * fresh.length)];
       }
-      // Sort candidates by closeness to targetLane while avoiding monotonous same-lane repeats
-      candidates.sort((a, b) => {
-        const penA = (a === lastLane ? 1.45 : 0) + Math.abs(a - targetLane);
-        const penB = (b === lastLane ? 1.45 : 0) + Math.abs(b - targetLane);
-        return penA - penB;
-      });
-      return candidates[0];
+      if (!busy.includes(target)) return target;
+      return [0, 1, 2, 3]
+        .filter((l) => !busy.includes(l))
+        .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
     }
 
-    for (let i = 0; i < events.length; i++) {
-      const ev = events[i];
+    function pickPair() {
+      const pairs = [[0, 2], [1, 3], [0, 3], [1, 2]].filter((p) => !p.some((l) => busy.includes(l)));
+      return pairs[Math.floor(rand() * pairs.length)];
+    }
+
+    events.forEach((ev, i) => {
       const beat = ev.beat + beatOffset;
-      const topMidi = Math.max(...ev.notes.map(noteToMidi));
-      const delta = topMidi - lastMidi;
+      const nextBeat = i + 1 < events.length ? events[i + 1].beat : raw.totalBeats + 2;
+      const gap = nextBeat - ev.beat;
+      const midis = ev.notes.map(noteToMidi);
+      const top = Math.max(...midis);
+      const isFirst = loopIndex === 0 && i === 0; // the START tile is always a plain tap
+      const isHold = !isFirst && ev.isHold && ev.duration >= 1.25 && gap >= 1.25;
 
-      // Pitch-contour target lane
-      let target = lastLane;
-      if (delta > 3) target = Math.min(3, lastLane + 2);
-      else if (delta > 0) target = Math.min(3, lastLane + 1);
-      else if (delta < -3) target = Math.max(0, lastLane - 2);
-      else if (delta < 0) target = Math.max(0, lastLane - 1);
-      else {
-        // Repeated pitch: gently alternate adjacent lane for classic Magic Tiles flow
-        target = lastLane === 0 ? 1 : lastLane === 3 ? 2 : rand() < 0.5 ? lastLane - 1 : lastLane + 1;
-      }
+      const roomy = !ev.isDouble && !isHold && gap >= 0.5;
+      const extra = roomy && (
+        (mode.extraDoubles && i % (mode.masterDensity ? 6 : 9) === 3) || (loopIndex >= 1 && i % 11 === 4)
+      );
+      const allowed = !isFirst && !mode.noDoubles &&
+        (song.difficulty !== 'easy' || mode.extraDoubles || loopIndex >= 1 || i === events.length - 1);
+      const isDouble = allowed && (ev.isDouble || extra);
 
-      // Compute hold duration visually trimmed slightly so consecutive tiles have crisp breathing room
-      // First tile of Loop 0 is always a crisp single START tap tile!
-      const isVeryFirst = loopIndex === 0 && i === 0;
-      const isHold = !isVeryFirst && ev.isHold && ev.duration >= 1.25;
-      const visualDur = isHold ? Math.max(1.05, ev.duration - 0.14) : Math.min(0.95, Math.max(0.55, ev.duration * 0.85));
-      const occupyDur = isHold ? Math.max(1.05, ev.duration - 0.04) : Math.min(0.45, ev.duration * 0.75);
-
-      // In Crown / Endless loops (loopIndex >= 1), upgrade occasional strong downbeats to doubles!
-      // Easy difficulty mode disables double tiles completely for smooth relaxed play!
-      const allowDouble = !isVeryFirst && !diffMode.noDoubles && (song.difficulty !== 'easy' || diffMode.extraDoubles || loopIndex >= 1 || i === events.length - 1);
-      const extraHardDouble = diffMode.extraDoubles && !ev.isDouble && !isHold && i % (diffMode.masterDensity ? 6 : 9) === 3 && ev.duration >= 0.5;
-      const extraCrownDouble = loopIndex >= 1 && !ev.isDouble && !isHold && i % 11 === 4 && ev.duration >= 0.5;
-      const isDouble = allowDouble && (ev.isDouble || extraCrownDouble || extraHardDouble);
+      const base = {
+        beat,
+        gap,
+        duration: ev.duration,
+        visualDur: isHold ? Math.min(ev.duration, gap) - 0.12 : 0,
+        isHold,
+        isDouble,
+        pairId: isDouble ? nextId : null,
+        follow: ev.follow || [],
+        state: 'pending', // pending | holding | hit | missed
+        holdProgress: 0,
+        holdTicksAwarded: 0,
+        voiceHandle: null
+      };
 
       if (isDouble) {
-        const lane1 = pickFreeLane(target < 2 ? 0 : 1, beat);
-        const pref2 = lane1 <= 1 ? (lane1 === 0 ? 2 : 3) : (lane1 === 3 ? 1 : 0);
-        const lane2 = pickFreeLane(pref2, beat, lane1);
-        const pairId = nextId;
-
-        laneFreeAt[lane1] = beat + occupyDur;
-        laneFreeAt[lane2] = beat + occupyDur;
-
-        // First tile carries full chord audio; second tile carries subtle harmonic reinforcement
-        tiles.push({
-          id: nextId++,
-          pairId,
-          isDouble: true,
-          lane: lane1,
-          beat,
-          duration: ev.duration,
-          visualDur,
-          isHold,
-          notes: ev.notes,
-          state: 'pending', // pending | holding | hit | missed
-          hitTime: 0,
-          holdProgress: 0,
-          holdTicksAwarded: 0,
-          voiceHandle: null
-        });
-        tiles.push({
-          id: nextId++,
-          pairId,
-          isDouble: true,
-          lane: lane2,
-          beat,
-          duration: ev.duration,
-          visualDur,
-          isHold,
-          notes: ev.notes.length > 1 ? [ev.notes[ev.notes.length - 1]] : ev.notes,
-          secondaryAudio: true,
-          state: 'pending',
-          hitTime: 0,
-          holdProgress: 0,
-          holdTicksAwarded: 0,
-          voiceHandle: null
-        });
-        lastLane = lane2;
+        const [a, b] = pickPair();
+        // Split the chord between the hands; a lone note is doubled an octave down
+        const sorted = midis.slice().sort((x, y) => x - y);
+        const low = sorted.length > 1 ? sorted.slice(0, -1) : [sorted[0] - 12];
+        tiles.push(Object.assign({}, base, { id: nextId++, lane: a, notes: low, follow: [] }));
+        tiles.push(Object.assign({}, base, { id: nextId++, lane: b, notes: [top] }));
+        busy = [a, b];
+        lastLane = lastMidi !== null && top < lastMidi ? a : b;
       } else {
-        const lane = pickFreeLane(target, beat);
-        laneFreeAt[lane] = beat + occupyDur;
-        tiles.push({
-          id: nextId++,
-          pairId: null,
-          isDouble: false,
-          lane,
-          beat,
-          duration: ev.duration,
-          visualDur,
-          isHold,
-          notes: ev.notes,
-          state: 'pending',
-          hitTime: 0,
-          holdProgress: 0,
-          holdTicksAwarded: 0,
-          voiceHandle: null
-        });
+        const lane = pickSingle(top);
+        tiles.push(Object.assign({}, base, { id: nextId++, lane, notes: ev.notes }));
+        busy = [lane];
         lastLane = lane;
       }
+      history.push(lastLane);
+      lastMidi = top;
+    });
 
-      lastMidi = topMidi;
-    }
+    // Mirror every other endless loop so repeats feel fresh
+    if (loopIndex % 2 === 1) tiles.forEach((t) => { t.lane = 3 - t.lane; });
 
-    const accomp = raw.accomp.map((ev) => Object.assign({}, ev, { beat: ev.beat + beatOffset, fired: false }));
     return {
       tiles,
-      accomp,
-      totalBeats: raw.totalBeats
+      accomp: raw.accomp
+        .map((ev) => Object.assign({}, ev, { beat: ev.beat + beatOffset }))
+        .sort((a, b) => a.beat - b.beat),
+      totalBeats: raw.totalBeats,
+      rowBeats: rowBeatsOf(events)
     };
   };
 })();

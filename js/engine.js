@@ -1,6 +1,6 @@
 // Core Magic Tiles 3 Gameplay Engine:
 // - Wait-for-START tile mechanic
-// - Audio-clock synchronized scrolling & lookahead backing track scheduler
+// - Real-time scrolling with a look-ahead backing track scheduler on the audio clock
 // - Multi-touch + Mouse + 4-key Keyboard input
 // - Authentic tap / hold / double-chord / red-flash-rewind fail mechanics
 // - Seamless 3-Star -> 3-Crown Endless Speed-Up loop & Free Revive flow
@@ -23,6 +23,7 @@ window.MT = window.MT || {};
       this.currentBeat = 0;
       this.loopIndex = 0;
       this.loopTotalBeats = 64;
+      this.rowBeats = 0.5;
       this.nextLoopStartBeat = 64;
       this.baseSpeedMult = 1.0;
       this.loopSpeedMult = 1.0;
@@ -64,6 +65,9 @@ window.MT = window.MT || {};
       this.countdownText = '';
       this.countdownLastInt = 0;
 
+      // Key labels only make sense where there is a mouse and keyboard
+      this.hasKeyboard = !window.matchMedia || window.matchMedia('(any-hover: hover)').matches;
+
       this._bindCanvasInput();
     }
 
@@ -81,10 +85,10 @@ window.MT = window.MT || {};
       const H = this.renderer.height;
       const laneW = W / 4;
       const judgeY = H * 0.785;
-      const diff = this.song ? this.song.difficulty : 'normal';
-      const tapTileH = Math.round(Math.min(H * 0.175, laneW * 1.34));
-      const beatFactor = diff === 'extreme' ? 0.255 : diff === 'hard' ? 0.232 : 0.205;
-      const pxPerBeat = Math.round(H * beatFactor);
+      // Songs built on sixteenths scroll further per beat so every note gets its own row
+      const dense = this.rowBeats <= 0.25;
+      const tapTileH = Math.round(Math.min(H * (dense ? 0.15 : 0.165), laneW * 1.35));
+      const pxPerBeat = H * (dense ? 0.44 : 0.285);
       return { W, H, laneW, judgeY, tapTileH, pxPerBeat };
     }
 
@@ -137,7 +141,10 @@ window.MT = window.MT || {};
       this.accomp = built.accomp;
       this.accompCursor = 0;
       this.loopTotalBeats = built.totalBeats;
+      this.rowBeats = built.rowBeats;
       this.nextLoopStartBeat = built.totalBeats + 2.0;
+      window.MT.Audio.setTempo(this.getBps());
+      this.renderer.setTheme(this._getActiveTheme());
 
       // Mark the very first tile as the iconic glowing START tile!
       if (this.tiles.length > 0) {
@@ -167,11 +174,13 @@ window.MT = window.MT || {};
         this.rafId = null;
       }
       this._releaseAllHolds();
+      window.MT.Audio.cutMusic(0.15);
     }
 
     pause() {
       if (this.phase !== 'playing' && this.phase !== 'countdown') return;
       this._releaseAllHolds();
+      window.MT.Audio.cutMusic(0.12);
       this.phase = 'paused';
       if (this.cb.onPause) this.cb.onPause();
     }
@@ -243,7 +252,7 @@ window.MT = window.MT || {};
         } catch (e) {}
         const { lane, y } = getLaneAndY(ev);
         this.pointerLaneMap.set(ev.pointerId, lane);
-        this.pressLane(lane, y);
+        this.pressLane(lane, y, ev.timeStamp);
       });
 
       const endPointer = (ev) => {
@@ -274,7 +283,7 @@ window.MT = window.MT || {};
       if (lane === -1) return false;
 
       this.keyDownSet.add(ev.code);
-      this.pressLane(lane, null);
+      this.pressLane(lane, null, ev.timeStamp);
       return true;
     }
 
@@ -286,7 +295,13 @@ window.MT = window.MT || {};
       if (lane !== -1) this.releaseLane(lane);
     }
 
-    pressLane(lane, pointerY) {
+    /** Beat at a moment between frames, so judging uses the real press time, not the last frame. */
+    _beatAt(ms) {
+      const ahead = Math.max(-0.05, Math.min(0.1, (ms - this.lastFrameTs) / 1000));
+      return this.currentBeat + ahead * this.getBps();
+    }
+
+    pressLane(lane, pointerY, stampMs = performance.now()) {
       if (this.phase !== 'waiting_start' && this.phase !== 'playing') return;
       window.MT.Audio.ensureContext();
 
@@ -296,7 +311,8 @@ window.MT = window.MT || {};
       const layout = this.getLayout();
       const settings = window.MT.Store.getSettings();
       const offsetBeats = ((settings.offsetMs || 0) / 1000) * this.getBps();
-      const evalBeat = this.currentBeat + offsetBeats;
+      const nowBeat = this.phase === 'playing' ? this._beatAt(stampMs) : this.currentBeat;
+      const evalBeat = nowBeat + offsetBeats;
 
       // WAITING FOR START TILE
       if (this.phase === 'waiting_start') {
@@ -306,10 +322,9 @@ window.MT = window.MT || {};
         if (lane === startTile.lane) {
           this.phase = 'playing';
           this.laneLastHitTime[lane] = this.visualTime;
-          this._hitTile(startTile, 'PERFECT', layout.judgeY);
-          // Immediately trigger beat-0 accompaniment if present
-          this._scheduleAccomp();
           this.lastFrameTs = performance.now();
+          this._hitTile(startTile, 'PERFECT', layout.judgeY - layout.tapTileH / 2);
+          this._scheduleAccomp();
         }
         return;
       }
@@ -322,7 +337,7 @@ window.MT = window.MT || {};
       for (const tile of this.tiles) {
         if (tile.state !== 'pending' || tile.lane !== lane) continue;
         const h = this._getTileHeight(tile, layout);
-        const bottomY = layout.judgeY - (tile.beat - this.currentBeat) * layout.pxPerBeat;
+        const bottomY = layout.judgeY - (tile.beat - nowBeat) * layout.pxPerBeat;
         const topY = bottomY - h;
 
         // If user clicked directly with mouse/touch, check generous tile bounds first
@@ -355,7 +370,7 @@ window.MT = window.MT || {};
         // MIS-TAP on empty lane!
         if (this.noFailOverride) {
           this.combo = 0;
-          window.MT.Audio.playFail();
+          window.MT.Audio.playFail(false);
           return;
         }
         this._triggerFailWrongTap(lane, pointerY !== null ? pointerY : layout.judgeY - layout.tapTileH * 0.35);
@@ -377,7 +392,9 @@ window.MT = window.MT || {};
       }
 
       this.laneLastHitTime[lane] = this.visualTime;
-      const hitY = Math.max(candidateTopY + 18, Math.min(layout.H - 20, candidateBottomY - 12));
+      const hitY = candidate.isHold
+        ? Math.min(layout.judgeY, candidateBottomY - 20)
+        : Math.max(40, Math.min(layout.H - 24, (candidateTopY + candidateBottomY) / 2));
       this._hitTile(candidate, judgment, hitY);
     }
 
@@ -424,9 +441,17 @@ window.MT = window.MT || {};
       const voiceHandle = window.MT.Audio.playMelody(tile.notes, {
         voice: this.song.voice,
         duration: Math.max(0.28, durSec),
-        velocity: tile.secondaryAudio ? vel * 0.45 : vel,
+        velocity: vel,
         isHold: tile.isHold
       });
+      for (const f of tile.follow) {
+        window.MT.Audio.playMelody(f.notes, {
+          voice: this.song.voice,
+          duration: Math.max(0.2, f.duration / bps),
+          velocity: vel * 0.8,
+          when: window.MT.Audio.getTime() + f.dt / bps
+        });
+      }
 
       // Scoring (authentic Magic Tiles 3 combo scaling!)
       this.combo += 1;
@@ -449,6 +474,7 @@ window.MT = window.MT || {};
 
       const theme = this._getActiveTheme();
       this.renderer.spawnHitBurst(tile.lane, hitY, judgment, theme.accent);
+      this.renderer.comboPop = 1;
 
       if (tile.isHold) {
         tile.state = 'holding';
@@ -466,6 +492,8 @@ window.MT = window.MT || {};
     _triggerFailWrongTap(lane, y) {
       this._releaseAllHolds();
       window.MT.Audio.playFail();
+      this.renderer.shake = 1;
+      if (navigator.vibrate) navigator.vibrate(70);
       this.phase = 'failing';
       this.failElapsed = 0;
       this.missedCount += 1;
@@ -477,6 +505,8 @@ window.MT = window.MT || {};
     _triggerFailMissedTile(tile) {
       this._releaseAllHolds();
       window.MT.Audio.playFail();
+      this.renderer.shake = 1;
+      if (navigator.vibrate) navigator.vibrate(70);
       tile.state = 'missed';
       this.phase = 'failing';
       this.failElapsed = 0;
@@ -491,7 +521,9 @@ window.MT = window.MT || {};
     _frame(ts) {
       const rawDt = (ts - this.lastFrameTs) / 1000;
       this.lastFrameTs = ts;
-      const dt = Math.min(0.05, Math.max(0.001, rawDt));
+      // Music time follows the real clock even when a frame is dropped; only effects are clamped
+      const songDt = Math.min(0.25, Math.max(0, rawDt));
+      const dt = Math.min(0.05, songDt);
       this.visualTime += dt;
       this.judgmentAge += dt;
 
@@ -507,7 +539,7 @@ window.MT = window.MT || {};
       if (this.phase === 'countdown') {
         this._updateCountdown(dt);
       } else if (this.phase === 'playing') {
-        this._updatePlaying(dt);
+        this._updatePlaying(songDt);
       } else if (this.phase === 'failing') {
         this._updateFailing(dt);
       }
@@ -562,7 +594,7 @@ window.MT = window.MT || {};
           const gained = ticksExpected - held.holdTicksAwarded;
           held.holdTicksAwarded = ticksExpected;
           this.score += gained;
-          this.renderer.spawnFloatingBonus(l, tipY - 12, `+${gained}`);
+          this.renderer.spawnFloatingBonus(l, tipY - 34, `+${gained}`);
           this._emitHud(false, true);
         }
 
@@ -637,15 +669,15 @@ window.MT = window.MT || {};
 
     _scheduleAccomp() {
       const bps = this.getBps();
-      const lookaheadBeats = 0.08 * bps;
+      const lookaheadBeats = 0.12 * bps;
+      const frameTime = window.MT.Audio.ctxTimeAt(this.lastFrameTs);
       while (this.accompCursor < this.accomp.length) {
         const ev = this.accomp[this.accompCursor];
         if (ev.beat > this.currentBeat + lookaheadBeats) break;
         this.accompCursor++;
-        if (ev.beat < this.currentBeat - 0.6) continue; // skip stale
-
-        const delaySec = Math.max(0, (ev.beat - this.currentBeat) / bps);
-        const when = window.MT.Audio.getTime() + delaySec;
+        const lateSec = (this.currentBeat - ev.beat) / bps;
+        if (lateSec > (ev.drum ? 0.06 : 0.25)) continue; // stale after a stall
+        const when = frameTime - lateSec;
         if (ev.drum) {
           window.MT.Audio.playDrum(ev.drum, ev.vel ?? 0.72, when);
         } else if (ev.notes) {
@@ -671,10 +703,11 @@ window.MT = window.MT || {};
           this.renderer.spawnMilestoneConfetti(false);
           if (this.starsEarned === 3) {
             const step = (this.diffMode && this.diffMode.crownStep) || 0.15;
-            this.loopIndex = 1;
+            this.loopIndex = 2; // the crown lap already runs one step faster
             this.loopSpeedMult = 1 + step;
             const eff = this.getEffectiveSpeed();
             if (eff > this.peakSpeed) this.peakSpeed = eff;
+            window.MT.Audio.setTempo(this.getBps());
             this.renderer.showBanner(
               window.MT.t('crown_mode_banner'),
               `${window.MT.t('speed_up_banner')} ${eff.toFixed(2)}x`,
@@ -703,9 +736,10 @@ window.MT = window.MT || {};
           this.loopSpeedMult = Math.min(1.9, 1 + (this.loopIndex - 1) * step);
           const eff = this.getEffectiveSpeed();
           if (eff > this.peakSpeed) this.peakSpeed = eff;
+          window.MT.Audio.setTempo(this.getBps());
           this.renderer.showBanner(
-            `${window.MT.t('speed_up_banner')} 🔥`,
-            `ENDLESS ${this.loopIndex} · ${eff.toFixed(2)}x`,
+            window.MT.t('speed_up_banner'),
+            `ENDLESS ${this.loopIndex - 1} · ${eff.toFixed(2)}x`,
             '#ff8a3d'
           );
           this._emitHud(true);
@@ -722,10 +756,8 @@ window.MT = window.MT || {};
     }
 
     _getTileHeight(tile, layout) {
-      if (tile.isHold) {
-        return Math.max(layout.tapTileH * 1.28, tile.visualDur * layout.pxPerBeat);
-      }
-      return layout.tapTileH;
+      if (tile.isHold) return tile.visualDur * layout.pxPerBeat;
+      return Math.min(layout.tapTileH, tile.gap * layout.pxPerBeat - 3);
     }
 
     _getActiveTheme() {
@@ -744,13 +776,14 @@ window.MT = window.MT || {};
         const h = this._getTileHeight(tile, layout);
         const bottomY = layout.judgeY - (tile.beat - this.currentBeat) * layout.pxPerBeat;
         const topY = bottomY - h;
-        if (bottomY < -60) break; // sorted ascending in beat
+        if (bottomY < -20) break; // sorted ascending in beat
         if (topY > layout.H + 80) continue;
         visibleTiles.push({ tile, topY, bottomY, h });
       }
 
       this.renderer.render({
         visualTime: this.visualTime,
+        beat: this.currentBeat,
         phase: this.phase,
         judgeY: layout.judgeY,
         tapTileH: layout.tapTileH,
@@ -758,14 +791,15 @@ window.MT = window.MT || {};
         tileStyle,
         visibleTiles,
         lanePressGlow: this.lanePressGlow,
-        showKeyHints: settings.showKeyHints,
+        showKeyHints: settings.showKeyHints && this.hasKeyboard,
         keyLabels: settings.keyLabels,
         combo: this.combo,
         lastJudgment: this.lastJudgment,
         judgmentAge: this.judgmentAge,
         errorTile: this.errorTile,
         failElapsed: this.failElapsed,
-        countdownText: this.countdownText
+        countdownText: this.countdownText,
+        countdownLeft: this.countdownLeft
       });
     }
 

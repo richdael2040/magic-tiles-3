@@ -15,6 +15,9 @@
     window.MT.Engine = engine;
     window.MT.UI = ui;
 
+    // Fetch and decode the piano while the player is still browsing songs
+    window.addEventListener('load', () => setTimeout(() => window.MT.Audio.loadPiano(), 200));
+
     // Global keyboard handler (remapper takes priority when settings open)
     window.addEventListener('keydown', (ev) => {
       if (ui.handleKeyRemap(ev)) return;
