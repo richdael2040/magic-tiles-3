@@ -1,4 +1,4 @@
-// 12 songs (melody, left-hand harmony, drum grooves) and the 4-lane chart builder
+// 14 songs (melody, left-hand harmony, drum grooves) and the 4-lane chart builder
 window.MT = window.MT || {};
 
 (function () {
@@ -164,30 +164,27 @@ window.MT = window.MT || {};
     );
   }
 
-  // 2. Canon in D (Pachelbel) at half speed: one bass note = 2 beats. The tiles are the first violin:
-  // theme, both eighth-note variations, then the famous fast one. The other two violins of the
-  // canon play along below it, over the cello line broken into chords.
+  // 2. Canon in D (Pachelbel) arranged for solo piano (1 bass chord = 2 beats):
+  // iconic theme in singing thirds, flowing quarter-note variation, sparkling broken-chord
+  // Canon arch, and the famous 16th-note climax — kept cleanly above a deep pedaled bass.
   function songCanon() {
     const right = `
-      F#5/2 E5 D5 C#5 B4 A4 B4 C#5
+      D5+F#5/2 C#5+E5 B4+D5 A4+C#5 G4+B4 F#4+A4 G4+B4 A4+C#5
       D5/1 F#5 A5 G5 F#5 D5 F#5 E5 D5 B4 D5 A5 G5 B5 A5 G5
-      F#5 D5 E5 C#6 D6 F#6 A6 A5 B5 G5 A5 F#5 D5 D6 D6/1.5 C#6/.5
+      F#5/.5 A5 D6 A5 E5 A5 C#6 A5 D5 F#5 B5 F#5 C#5 F#5 A5 F#5
+      B4 D5 G5 D5 A4 D5 F#5 D5 B4 D5 G5 B5 A5 B5 C#6 B5
       A5/.5 F#5/.25 G5 A5/.5 F#5/.25 G5 A5 A4 B4 C#5 D5 E5 F#5 G5
       F#5/.5 D5/.25 E5 F#5/.5 F#4/.25 G4 A4 B4 A4 G4 A4 F#4 G4 A4
       G4/.5 B4/.25 A4 G4/.5 F#4/.25 E4 F#4 E4 D4 E4 F#4 G4 A4 B4
       G4/.5 B4/.25 A4 B4/.5 C#5/.25 D5 A4 B4 C#5 D5 E5 F#5 G5 A5
-      A4+D5+F#5!/2`;
-    // Voices of the second and third violin; under the variations they sound an octave lower
-    const second = 'D5/2 C#5 B4 A4 G4 F#4 G4 E4';
-    const both = 'D4+F#4/2 C#4+E4 B3+D4 A3+C#4 G3+B3 F#3+A3 G3+B3 E3+C#4';
-    const eighths = 'D4/1 F#4 A4 G4 F#4 D4 F#4 E4 D4 B3 D4 A4 G4 B4 A4 G4';
+      F#5+A5+D6!/2`;
+    // Open 1-5-8-10 piano arpeggio across the ground bass (stays <= B3 so the right hand always sings)
     const cello = `
-      D3/.5 A3 D4 F#4 A2 E3 A3 C#4 B2 F#3 B3 D4 F#2 C#3 F#3 A3
-      G2 D3 G3 B3 D2 A2 D3 F#3 G2 D3 G3 B3 A2 E3 A3 C#4`;
+      D2/.5 A2 D3 F#3 A1 E2 A2 C#3 B1 F#2 B2 D3 F#2 C#3 F#3 A3
+      G2 D3 G3 B3 D2 A2 D3 F#3 G2 D3 G3 B3 A1 E2 A2 C#3`;
     return piece(
       right,
-      under([second, both, eighths, both].join(' '), { vel: 0.34 }),
-      under([cello, cello, cello, cello, 'D2+A2+D3+F#3/2'].join(' '), { vel: 0.42, pedal: 2 })
+      under([cello, cello, cello, cello, 'D2+A2+D3+F#3/2'].join(' '), { vel: 0.44, pedal: 2 })
     );
   }
 
@@ -465,6 +462,97 @@ window.MT = window.MT || {};
     return piece(right, under(left, { vel: 0.42, pedal: 1.5, from: 0.5 }));
   }
 
+  // 13. Journey Begins (Original Adventure Anime Opening in G Major): bright verse, rising
+  // pre-chorus, soaring heroic chorus with driving piano accompaniment
+  function songJourneyBegins() {
+    const right = `
+      D5/.5 G5 A5 B5 B5/1 A5/.5 G5
+      A5/1 F#5/.5 G5 A5/1.5 D5/.5
+      E5/.5 G5 A5 B5 D6/1 B5/.5 A5
+      G5/1 E5/.5 G5 A5/1.5 B5/.5
+      C6/1 B5/.5 A5 G5/1 E5/.5 G5
+      F#5/1 G5/.5 A5 B5/1.5 A5/.5
+      A5/.5 B5 C6/1 B5/.5 C6 D6/1
+      E6/.5 D6 C6 E6 D6/1 A5+D6!/1
+      B5+G6!/1 F#6/.5 E6 D6/1 B5/.5 D6
+      A5+F#6!/1 E6/.5 D6 A5/1 B5/.5 D6
+      G5+E6!/1 D6/.5 B5 G5 A5 B5 D6
+      D6/1 B5/.5 D6 E6/1.5 D6/.5
+      C6/.5 D6 E6/1 G6/.5 F#6 D6/1
+      D6/.5 E6 F#6/1 G6/.5 F#6 E6/1
+      C6/.5 D6 E6 G6 F#6/1 E6/.5 D6
+      B5+G6!/1 D6/.5 B5 G5+B5+D6+G6!/2`;
+    const left = `
+      G2/.5 D3 G3+B3 D3 G2 D3 G3+B3 D3
+      F#2 D3 A3+D4 D3 F#2 D3 A3+D4 D3
+      E2 B2 E3+G3 B2 E2 B2 E3+G3 B2
+      C3 G3 C4+E4 G3 D3 A3 D4+F#4 A3
+      C3 G3 C4+E4 G3 C3 G3 C4+E4 G3
+      B2 F#3 B3+D4 F#3 B2 F#3 B3+D4 F#3
+      A2 E3 A3+C4 E3 B2 D3 G3+B3 D3
+      C3 G3+C4+E4 C3 G3+C4+E4 D3 A3+D4+F#4 D2+D3+A3+D4/1
+      G2/.5 D3 G3+B3 D3 G2 D3 G3+B3+D4 D3
+      D2 A2 D3+F#3 A2 D2 A2 D3+F#3+A3 A2
+      E2 B2 E3+G3 B2 E2 B2 E3+G3+B3 B2
+      B2 F#3 B3+D4 F#3 C3 G3 C4+E4 G3
+      C3 G3 C4+E4 G3 D3 A3 D4+F#4 A3
+      B2 F#3 B3+D4 F#3 E2 B2 E3+G3+B3 B2
+      A2 E3 A3+C4 E3 D2 A2 D3+F#3+C4 A2
+      G2 D3 G3+B3 D3 G2+D3+G3+B3/2`;
+    return piece(right, under(left, { vel: 0.42, pedal: 2 }));
+  }
+
+  // 14. Sunset Friends (Original Nostalgic Anime Ending in F Major): warm walking-home ballad
+  // opening into a glowing Royal Road chorus over sweeping piano arpeggios
+  function songSunsetFriends() {
+    const right = `
+      A4/1 C5/.5 D5 C5/1 A4/1
+      G4/1 C5/.5 D5 E5/1.5 D5/.5
+      C5/1 A4/.5 G4 A4/1 F4/1
+      G4/1 A4/.5 C5 E5/1.5 D5/.5
+      D5/1 F5/.5 G5 F5/1 D5/1
+      C5/1 A4/.5 C5 F5/1.5 E5/.5
+      D5/1 Bb4/.5 C5 D5/1 F5/1
+      G5/1.5 F5/.5 E5/1 G5/1
+      A5/1 G5/.5 F5 G5/1 A5/1
+      G5/1.5 E5/.5 G5/1 C6/1
+      A5/1.5 E5/.5 G5 A5 G5/1
+      F5/1.5 D5/.5 E5 F5 A5/1
+      Bb5/1 A5/.5 G5 F5/1 D5/1
+      G5/1 F5/.5 G5 A5 G5 E5/1
+      F5/1.5 C5/.5 D5/1 F5/1
+      A5/1 G5/.5 F5 C5+F5+A5!/2`;
+    // Whole-bar chords hold the pedal for four beats; split bars clear it every two
+    const left4 = `
+      F2/.5 C3 F3 A3 C4 A3 F3 C3
+      E2 C3 G3 C4 G3 C4 G3 C3
+      D2 A2 D3 F3 A3 F3 D3 A2
+      A2 E3 A3 C4 E3 A3 C4 E3
+      Bb2 F3 A3 D4 A3 F3 A3 F3
+      A2 F3 A3 C4 F3 A3 C4 F3
+      G2 D3 G3 Bb3 D4 Bb3 G3 D3
+      -/4
+      Bb1/.5 F2 Bb2 D3 F3 A3 D4 F3
+      C2 G2 C3 E3 G3 C4 E4 G3
+      A1 E2 A2 C3 E3 A3 C4 E3
+      -/4
+      Bb1/.5 F2 Bb2 D3 F3 A3 D4 F3`;
+    const left2 = `
+      -/28
+      C2/.5 G2 C3 F3 C2 G2 Bb2 E3
+      -/12
+      D2/.5 A2 D3 F3 C2 A2 D3 F3
+      -/4
+      G2/.5 D3 G3 Bb3 C2 G2 Bb2 E3
+      F2 C3 F3 A3 F2 D3 F3 Bb3
+      F2 C3 F3 A3 F2+C3+F3+A3/2`;
+    return piece(
+      right,
+      under(left4, { vel: 0.42, pedal: 4 }),
+      under(left2, { vel: 0.42, pedal: 2 })
+    );
+  }
+
   // =========================================================================
   // SONG CATALOG METADATA
   // =========================================================================
@@ -480,13 +568,43 @@ window.MT = window.MT || {};
       artist: 'Johann Pachelbel',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 120,
-      level: 1.6,
+      bpm: 88,
+      level: 1.5,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'aurora',
       featured: true,
       compose: songCanon
+    },
+    {
+      id: 'sunset_friends',
+      previewBeat: 32,
+      title: 'Sunset Friends',
+      titleKo: '노을빛 친구들 (엔딩풍)',
+      artist: 'Magic Studio',
+      genre: 'edm',
+      difficulty: 'easy',
+      bpm: 94,
+      level: 1.55,
+      voice: 'grand',
+      accompStyle: 'piano',
+      theme: 'sunset',
+      compose: songSunsetFriends
+    },
+    {
+      id: 'journey_begins',
+      previewBeat: 32,
+      title: 'Journey Begins',
+      titleKo: '모험의 시작 (오프닝풍)',
+      artist: 'Magic Studio',
+      genre: 'edm',
+      difficulty: 'normal',
+      bpm: 126,
+      level: 1.45,
+      voice: 'grand',
+      accompStyle: 'piano',
+      theme: 'aurora',
+      compose: songJourneyBegins
     },
     {
       id: 'fur_elise',
@@ -646,7 +764,7 @@ window.MT = window.MT || {};
   ];
 
   // =========================================================================
-  // PLAYABLE DIFFICULTY PRESETS (User-selectable across all 12 songs!)
+  // PLAYABLE DIFFICULTY PRESETS (User-selectable across all 14 songs!)
   // =========================================================================
   window.MT.DIFFICULTY_MODES = {
     easy: {

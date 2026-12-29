@@ -136,7 +136,7 @@ window.MT = window.MT || {};
         totalStars,
         totalCrowns,
         cleared3Stars,
-        totalSongs: totalSongs || 12,
+        totalSongs: totalSongs || 14,
         plays: state.totals.plays,
         perfects: state.totals.perfects,
         maxCombo: state.totals.maxCombo

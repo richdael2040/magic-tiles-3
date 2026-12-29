@@ -141,7 +141,53 @@ window.MT = window.MT || {};
       <path d="M100 40c30 0 38 24 40 54 1 22 8 32 18 42 3 4 1 10 -5 10H47c-6 0 -8 -6 -5 -10 10 -10 17 -20 18 -42 2 -30 10 -54 40 -54Z" fill="url(#g)"/>
       <path d="M84 50c-12 12 -13 34 -14 52 -1 14 -4 24 -10 32" stroke="#fffbe0" stroke-width="8" fill="none" opacity=".8" stroke-linecap="round"/>
       <path d="M61 98c26 6 52 6 78 0M44 134c36 8 76 8 112 0" stroke="#a85408" stroke-width="3.4" fill="none" opacity=".7"/></g>
-      <path d="${starPath(38, 38, 9, 2.8, 4)}" fill="#fff3c8"/><path d="${starPath(168, 164, 10, 3, 4)}" fill="#fff3c8"/>`
+      <path d="${starPath(38, 38, 9, 2.8, 4)}" fill="#fff3c8"/><path d="${starPath(168, 164, 10, 3, 4)}" fill="#fff3c8"/>`,
+
+    // Golden-hour path heading home beneath twilight stars and fireflies
+    sunset_friends: () => `<defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#281c62"/><stop offset=".45" stop-color="#c94b76"/><stop offset=".8" stop-color="#ff9452"/><stop offset="1" stop-color="#ffe18c"/></linearGradient>
+      ${lin('s', '#fff6c7', '#ff704d')}${rad('g', '#ffe082', '#ffe08200')}${lin('p', '#ffd77a', '#ff8c42')}
+      </defs>${bg()}${stars(24, 11, 68, '#fff7dc')}
+      <circle cx="100" cy="112" r="78" fill="url(#g)" opacity=".55"/><circle cx="100" cy="112" r="40" fill="url(#s)"/>
+      <path d="M10 84c12 -10 30 -8 38 0 12 -6 26 -2 32 6H6Z" fill="#ff9e85" opacity=".45"/>
+      <path d="M126 76c10 -8 24 -8 32 0 10 -4 22 0 28 6h-62Z" fill="#ffb08f" opacity=".4"/>
+      <path d="M74 84q6 -6 12 0q6 -6 12 0M108 74q5 -5 10 0q5 -5 10 0" stroke="#4c1c4e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M0 132c32 -14 60 -6 96 -2 36 4 64 -16 104 -6v76H0Z" fill="#7d2c5a"/>
+      <path d="M0 150c36 -10 68 8 106 2 34 -6 60 -16 94 -6v54H0Z" fill="#461844"/>
+      <path d="M148 136l16 -13 16 13v18h-32Z" fill="#2d1035"/><rect x="169" y="120" width="5" height="12" fill="#2d1035"/>
+      <rect x="157" y="140" width="6" height="7" rx="1" fill="#ffe68a"/><rect x="166" y="140" width="6" height="7" rx="1" fill="#ffe68a"/>
+      <path d="M0 164c42 -8 76 10 116 6 32 -4 56 -12 84 -6v36H0Z" fill="#250d34"/>
+      <path d="M74 200c10 -22 28 -26 24 -48 6 0 12 22 28 48Z" fill="url(#p)" opacity=".88"/>
+      <path d="M22 168v-28m0 0c-14 -4 -18 -20 -6 -28 6 -12 24 -10 26 4 10 6 6 22 -8 24Z" fill="#1c0929"/>
+      <path d="${starPath(44, 52, 8, 2.5, 4)}" fill="#fff6c7"/><path d="${starPath(162, 46, 7, 2.2, 4)}" fill="#fff6c7"/>
+      ${[[54, 140, 3.2], [68, 124, 2.3], [134, 132, 3], [122, 114, 2.2], [86, 152, 2.4], [142, 162, 2.6]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r * 2.2}" fill="#ffe885" opacity=".25"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff7bd"/>`).join('')}`,
+
+    // Sunlit adventure trail, bright mountains and a golden compass star
+    journey_begins: () => `<defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1458cc"/><stop offset=".6" stop-color="#4cc9ff"/><stop offset="1" stop-color="#d8f9ff"/></linearGradient>
+      ${rad('sun', '#fff9c4', '#fff9c400')}${lin('h1', '#38cf82', '#17885a')}${lin('h2', '#25a86a', '#0e5c42')}${lin('rd', '#ffe794', '#f2a93b')}
+      </defs>${bg()}
+      <circle cx="152" cy="54" r="56" fill="url(#sun)" opacity=".8"/><circle cx="152" cy="54" r="22" fill="#fffbe0"/>
+      <path d="M14 54c4 -10 18 -12 26 -4 8 -10 26 -8 30 4 8 -2 14 4 14 10H10c-2 -4 0 -8 4 -10Z" fill="#fff" opacity=".88"/>
+      <path d="M122 86c4 -8 14 -10 22 -4 6 -8 20 -6 24 4 6 -2 12 2 12 8h-62c-1 -4 1 -6 4 -8Z" fill="#fff" opacity=".8"/>
+      <path d="M-8 142L44 76l46 54 44 -48 74 62v56H-8Z" fill="#4f93db"/>
+      <path d="M44 76l-15 20 12 4 6 -7 9 6 12 -5Z" fill="#f2fbff"/><path d="M134 82l-13 15 10 3 6 -5 8 5 10 -4Z" fill="#f2fbff"/>
+      <path d="M0 144c38 -18 74 -12 114 -2 34 8 56 -12 86 -6v64H0Z" fill="url(#h1)"/>
+      <path d="M0 162c44 -14 82 6 122 0 30 -4 52 -12 78 -6v44H0Z" fill="url(#h2)"/>
+      <path d="M62 200c14 -24 38 -28 38 -52 10 0 18 24 36 52Z" fill="url(#rd)"/>
+      <path d="M120 44q5 -5 10 0q5 -5 10 0M136 32q4 -4 8 0q4 -4 8 0" stroke="#18479c" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <g transform="translate(68 72)">
+        <circle r="32" fill="#0d3b91" opacity=".24" transform="translate(2 4)"/>
+        <circle r="30" fill="#18479c" stroke="#ffe169" stroke-width="4.5"/>
+        <circle r="22" fill="#2466cc" stroke="#8be7ff" stroke-width="1.5"/>
+        <path d="${starPath(0, 0, 26, 7.5, 4, -Math.PI / 4)}" fill="#ffd54f"/>
+        <path d="M0 -28L7 -7L0 0Z" fill="#ff5470"/><path d="M0 -28L-7 -7L0 0Z" fill="#ff9eb0"/>
+        <path d="M0 28L-7 7L0 0Z" fill="#ffffff"/><path d="M0 28L7 7L0 0Z" fill="#cde8ff"/>
+        <path d="M28 0L7 7L0 0Z" fill="#ffe169"/><path d="M28 0L7 -7L0 0Z" fill="#fff5b8"/>
+        <path d="M-28 0L-7 -7L0 0Z" fill="#ffe169"/><path d="M-28 0L-7 7L0 0Z" fill="#fff5b8"/>
+        <circle r="5" fill="#fff9d6" stroke="#18479c" stroke-width="2"/>
+      </g>
+      <path d="${starPath(30, 34, 8, 2.4, 4)}" fill="#fff"/><path d="${starPath(110, 40, 6.5, 2, 4)}" fill="#fff8c4"/>`
   };
 
   const cache = {};
