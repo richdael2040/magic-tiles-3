@@ -644,7 +644,7 @@ window.MT = window.MT || {};
       artist: 'Johann Pachelbel',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 108,
+      bpm: 82,
       basePxPerBeat: 158,
       voice: 'grand',
       accompStyle: 'piano',
@@ -661,7 +661,7 @@ window.MT = window.MT || {};
       artist: 'Ludwig van Beethoven',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 120,
+      bpm: 88,
       basePxPerBeat: 152,
       voice: 'grand',
       accompStyle: 'piano',
@@ -677,7 +677,7 @@ window.MT = window.MT || {};
       artist: 'Magic Studio',
       genre: 'edm',
       difficulty: 'normal',
-      bpm: 96,
+      bpm: 80,
       basePxPerBeat: 170,
       voice: 'rhodes',
       accompStyle: 'edm',
@@ -693,7 +693,7 @@ window.MT = window.MT || {};
       artist: 'W. A. Mozart',
       genre: 'classic',
       difficulty: 'easy',
-      bpm: 106,
+      bpm: 82,
       basePxPerBeat: 145,
       voice: 'grand',
       accompStyle: 'piano',
@@ -709,7 +709,7 @@ window.MT = window.MT || {};
       artist: 'Magic Studio',
       genre: 'edm',
       difficulty: 'hard',
-      bpm: 128,
+      bpm: 96,
       basePxPerBeat: 168,
       voice: 'edm',
       accompStyle: 'edm',
@@ -725,7 +725,7 @@ window.MT = window.MT || {};
       artist: 'W. A. Mozart',
       genre: 'classic',
       difficulty: 'hard',
-      bpm: 132,
+      bpm: 88,
       basePxPerBeat: 164,
       voice: 'grand',
       accompStyle: 'piano',
@@ -741,7 +741,7 @@ window.MT = window.MT || {};
       artist: 'P. I. Tchaikovsky',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 110,
+      bpm: 86,
       basePxPerBeat: 152,
       voice: 'grand',
       accompStyle: 'piano',
@@ -757,7 +757,7 @@ window.MT = window.MT || {};
       artist: 'Frédéric Chopin',
       genre: 'classic',
       difficulty: 'easy',
-      bpm: 92,
+      bpm: 72,
       basePxPerBeat: 148,
       voice: 'grand',
       accompStyle: 'piano',
@@ -773,7 +773,7 @@ window.MT = window.MT || {};
       artist: 'Johannes Brahms',
       genre: 'classic',
       difficulty: 'hard',
-      bpm: 130,
+      bpm: 92,
       basePxPerBeat: 162,
       voice: 'grand',
       accompStyle: 'piano',
@@ -789,7 +789,7 @@ window.MT = window.MT || {};
       artist: 'Ludwig van Beethoven',
       genre: 'extreme',
       difficulty: 'extreme',
-      bpm: 146,
+      bpm: 96,
       basePxPerBeat: 176,
       voice: 'grand',
       accompStyle: 'piano',
@@ -805,7 +805,7 @@ window.MT = window.MT || {};
       artist: 'N. Rimsky-Korsakov',
       genre: 'extreme',
       difficulty: 'extreme',
-      bpm: 152,
+      bpm: 100,
       basePxPerBeat: 180,
       voice: 'grand',
       accompStyle: 'piano',
@@ -821,7 +821,7 @@ window.MT = window.MT || {};
       artist: 'Franz Liszt',
       genre: 'extreme',
       difficulty: 'extreme',
-      bpm: 142,
+      bpm: 94,
       basePxPerBeat: 174,
       voice: 'grand',
       accompStyle: 'piano',
@@ -892,13 +892,17 @@ window.MT = window.MT || {};
       }
 
       // Compute hold duration visually trimmed slightly so consecutive tiles have crisp breathing room
-      const isHold = ev.isHold && ev.duration >= 1.25;
+      // First tile of Loop 0 is always a crisp single START tap tile!
+      const isVeryFirst = loopIndex === 0 && i === 0;
+      const isHold = !isVeryFirst && ev.isHold && ev.duration >= 1.25;
       const visualDur = isHold ? Math.max(1.05, ev.duration - 0.14) : Math.min(0.95, Math.max(0.55, ev.duration * 0.85));
       const occupyDur = isHold ? Math.max(1.05, ev.duration - 0.04) : Math.min(0.45, ev.duration * 0.75);
 
       // In Crown / Endless loops (loopIndex >= 1), upgrade occasional strong downbeats to doubles!
+      // Keep Easy songs single-tile friendly during Loop 0 (except the final chord)
+      const allowDouble = !isVeryFirst && (song.difficulty !== 'easy' || loopIndex >= 1 || i === events.length - 1);
       const extraCrownDouble = loopIndex >= 1 && !ev.isDouble && !isHold && i % 11 === 4 && ev.duration >= 0.5;
-      const isDouble = ev.isDouble || extraCrownDouble;
+      const isDouble = allowDouble && (ev.isDouble || extraCrownDouble);
 
       if (isDouble) {
         const lane1 = pickFreeLane(target < 2 ? 0 : 1, beat);

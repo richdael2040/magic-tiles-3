@@ -49,6 +49,7 @@ window.MT = window.MT || {};
       // Lane input state
       this.lanePressGlow = [0, 0, 0, 0];
       this.laneDownCount = [0, 0, 0, 0];
+      this.laneLastHitTime = [-10, -10, -10, -10];
       this.activeHoldByLane = [null, null, null, null];
       this.pointerLaneMap = new Map();
       this.keyDownSet = new Set();
@@ -80,8 +81,10 @@ window.MT = window.MT || {};
       const H = this.renderer.height;
       const laneW = W / 4;
       const judgeY = H * 0.785;
-      const tapTileH = Math.round(Math.min(H * 0.215, laneW * 1.56));
-      const pxPerBeat = Math.round(H * 0.225);
+      const diff = this.song ? this.song.difficulty : 'normal';
+      const tapTileH = Math.round(Math.min(H * 0.175, laneW * 1.34));
+      const beatFactor = diff === 'extreme' ? 0.255 : diff === 'hard' ? 0.232 : 0.205;
+      const pxPerBeat = Math.round(H * beatFactor);
       return { W, H, laneW, judgeY, tapTileH, pxPerBeat };
     }
 
@@ -115,6 +118,7 @@ window.MT = window.MT || {};
 
       this.lanePressGlow = [0, 0, 0, 0];
       this.laneDownCount = [0, 0, 0, 0];
+      this.laneLastHitTime = [-10, -10, -10, -10];
       this.activeHoldByLane = [null, null, null, null];
       this.pointerLaneMap.clear();
       this.keyDownSet.clear();
@@ -298,6 +302,7 @@ window.MT = window.MT || {};
         // Allow tapping the START lane (or tapping directly on it)
         if (lane === startTile.lane) {
           this.phase = 'playing';
+          this.laneLastHitTime[lane] = this.visualTime;
           this._hitTile(startTile, 'PERFECT', layout.judgeY);
           // Immediately trigger beat-0 accompaniment if present
           this._scheduleAccomp();
@@ -328,7 +333,7 @@ window.MT = window.MT || {};
         }
 
         // Standard Magic Tiles playable zone: tile is comfortably visible on screen!
-        if (bottomY >= layout.H * 0.14 && topY <= layout.H + 36) {
+        if (bottomY >= layout.H * 0.1 && topY <= layout.H + 54) {
           candidate = tile;
           candidateBottomY = bottomY;
           candidateTopY = topY;
@@ -336,10 +341,14 @@ window.MT = window.MT || {};
         }
 
         // Tiles are sorted by beat; if this one is still above screen, stop searching
-        if (bottomY < layout.H * 0.05) break;
+        if (bottomY < layout.H * 0.04) break;
       }
 
       if (!candidate) {
+        // Forgiving anti-bounce & active-hold guard (prevents unfair phantom deaths!)
+        if (this.activeHoldByLane[lane] || this.visualTime - this.laneLastHitTime[lane] < 0.14) {
+          return;
+        }
         // MIS-TAP on empty lane!
         if (this.noFailOverride) {
           this.combo = 0;
@@ -357,12 +366,13 @@ window.MT = window.MT || {};
       const pxDiff = Math.abs(candidateBottomY - layout.judgeY);
 
       let judgment = 'COOL';
-      if (msDiff <= 92 || pxDiff <= 50) {
+      if (msDiff <= 118 || pxDiff <= 68) {
         judgment = 'PERFECT';
-      } else if (msDiff <= 185 || pxDiff <= 108) {
+      } else if (msDiff <= 235 || pxDiff <= 135) {
         judgment = 'GREAT';
       }
 
+      this.laneLastHitTime[lane] = this.visualTime;
       const hitY = Math.max(candidateTopY + 18, Math.min(layout.H - 20, candidateBottomY - 12));
       this._hitTile(candidate, judgment, hitY);
     }
@@ -569,7 +579,7 @@ window.MT = window.MT || {};
         const bottomY = layout.judgeY - (tile.beat - this.currentBeat) * layout.pxPerBeat;
 
         // Miss when the tile's front edge drops clearly past the screen bottom
-        if (bottomY > layout.H + Math.min(layout.tapTileH * 0.48, h * 0.48)) {
+        if (bottomY > layout.H + Math.min(layout.tapTileH * 0.65, h * 0.65)) {
           if (this.noFailOverride) {
             tile.state = 'hit';
             tile.hitVisualTime = this.visualTime - 1;
