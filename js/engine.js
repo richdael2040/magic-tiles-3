@@ -149,6 +149,7 @@ window.MT = window.MT || {};
       this.rowBeats = built.rowBeats;
       this.nextLoopStartBeat = built.totalBeats + 2.0;
       window.MT.Audio.setTempo(this.getBps());
+      window.MT.Audio.setSongLevel(song.level);
       this.renderer.setTheme(this._getActiveTheme());
 
       // Mark the very first tile as the iconic glowing START tile!

@@ -42,6 +42,7 @@ window.MT = window.MT || {};
       this.previewTimer = null;
       this.previewSongId = null;
       this._clockOffset = null;
+      this.songLevel = 1;
       if (ctx) {
         this.ctx = ctx;
         this._buildGraph();
@@ -61,6 +62,24 @@ window.MT = window.MT || {};
         this.ctx.resume().catch(() => {});
       }
       return this.ctx;
+    }
+
+    /**
+     * Resolves once the audio clock really moves, or after a second. A device can take a few hundred
+     * milliseconds to start, and a song begun before that has its first beats out of step.
+     */
+    clockRunning() {
+      const ctx = this.ensureContext();
+      if (!ctx) return Promise.resolve();
+      const from = ctx.currentTime;
+      const giveUp = performance.now() + 1000;
+      return new Promise((resolve) => {
+        const look = () => {
+          if (ctx.currentTime !== from || performance.now() > giveUp) resolve();
+          else setTimeout(look, 15);
+        };
+        look();
+      });
     }
 
     // ==================== PIANO SAMPLES ====================
@@ -245,11 +264,19 @@ window.MT = window.MT || {};
       if (!this.ctx) return;
       const s = window.MT.Store.getSettings();
       const t = this.ctx.currentTime;
-      const bgm = 0.2 + s.bgmVol * 0.72;
+      const level = this.songLevel;
+      const bgm = (0.2 + s.bgmVol * 0.72) * level;
       this.masterGain.gain.setTargetAtTime(s.muted ? 0 : clamp(s.masterVol, 0, 1), t, 0.02);
+      this.melodyBus.gain.setTargetAtTime(level, t, 0.02);
       this.bgmBus.gain.setTargetAtTime(bgm, t, 0.02);
       this.drumBus.gain.setTargetAtTime(bgm, t, 0.02);
       this.reverbReturn.gain.setTargetAtTime(s.reverb ? 0.3 : 0.02, t, 0.03);
+    }
+
+    /** Slow, thinly written songs are turned up so every song sounds about equally loud. */
+    setSongLevel(level = 1) {
+      this.songLevel = level;
+      this.applySettings();
     }
 
     setTempo(bps) {
@@ -716,6 +743,7 @@ window.MT = window.MT || {};
       const t0 = ctx.currentTime + 0.12;
       const inRange = (beat) => beat >= from - 0.01 && (beat - from) * spb < length;
       this.setTempo(1 / spb);
+      this.setSongLevel(song.level);
       const g = this.musicBus.gain;
       g.cancelScheduledValues(ctx.currentTime);
       g.setValueAtTime(1, ctx.currentTime);

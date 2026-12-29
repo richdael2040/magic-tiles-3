@@ -593,7 +593,7 @@ window.MT = window.MT || {};
         : Promise.race([window.MT.Audio.loadPiano(), new Promise((r) => setTimeout(r, 6000))]);
       this.engine.stop();
       $('game-loading').classList.toggle('hidden', window.MT.Audio.pianoReady);
-      ready.then(() => requestAnimationFrame(() => {
+      Promise.all([ready, window.MT.Audio.clockRunning()]).then(() => requestAnimationFrame(() => {
         if (token !== this.launchToken) return;
         this.engine.startSong(song, opts);
         $('game-loading').classList.add('hidden');

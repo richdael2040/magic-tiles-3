@@ -37,7 +37,7 @@ window.MT = window.MT || {};
   /**
    * Chord progression accompaniment helper:
    * chords: array of [chordNotesArray, durationBeats, patternType]
-   * patternType: 'block', 'arp8', 'waltz', 'alberti', 'pulse8', 'edm_drop', 'march'
+   * patternType: 'block', 'pulse8', 'edm_drop'
    */
   function buildAccomp(chords, style = 'piano', startBeat = 0) {
     const out = [];
@@ -50,51 +50,10 @@ window.MT = window.MT || {};
       }
       if (pattern === 'block') {
         out.push({ beat, duration: dur, notes, style, vel });
-      } else if (pattern === 'arp8') {
-        const steps = Math.max(1, Math.round(dur * 2));
-        for (let i = 0; i < steps; i++) {
-          const n = notes[i % notes.length];
-          const nd = i === steps - 1 ? 0.44 : 0.62;
-          out.push({ beat: beat + i * 0.5, duration: nd, notes: [n], style, vel: vel * (i === 0 ? 1.15 : 0.85) });
-        }
-      } else if (pattern === 'alberti') {
-        // Low - High - Mid - High classic piano accompaniment
-        const pat = notes.length >= 3 ? [notes[0], notes[2], notes[1], notes[2]] : [notes[0], notes[notes.length - 1]];
-        const steps = Math.max(1, Math.round(dur * 2));
-        for (let i = 0; i < steps; i++) {
-          const nd = i === steps - 1 ? 0.44 : 0.52;
-          out.push({ beat: beat + i * 0.5, duration: nd, notes: [pat[i % pat.length]], style, vel: vel * (i % 4 === 0 ? 1.1 : 0.82) });
-        }
-      } else if (pattern === 'waltz') {
-        // Beat 0: bass, Beat 1 & 2: upper chord (strictly bounded within chord duration)
-        const bass = [notes[0]];
-        const upper = notes.length > 1 ? notes.slice(1) : notes;
-        out.push({ beat, duration: Math.min(0.92, dur), notes: bass, style, vel: vel * 1.15 });
-        if (dur >= 2) out.push({ beat: beat + 1, duration: 0.72, notes: upper, style, vel: vel * 0.8 });
-        if (dur >= 3) out.push({ beat: beat + 2, duration: 0.72, notes: upper, style, vel: vel * 0.75 });
-      } else if (pattern === 'march') {
-        const bass = [notes[0]];
-        const upper = notes.length > 1 ? notes.slice(1) : notes;
-        const steps = Math.max(1, Math.round(dur * 2));
-        for (let i = 0; i < steps; i++) {
-          out.push({
-            beat: beat + i * 0.5,
-            duration: 0.4,
-            notes: i % 2 === 0 ? bass : upper,
-            style,
-            vel: vel * (i % 2 === 0 ? 1.15 : 0.85)
-          });
-        }
       } else if (pattern === 'pulse8') {
         const steps = Math.max(1, Math.round(dur * 2));
         for (let i = 0; i < steps; i++) {
           out.push({ beat: beat + i * 0.5, duration: 0.44, notes: i === 0 ? notes : [notes[0]], style, vel: vel * (i === 0 ? 1.1 : 0.72) });
-        }
-      } else if (pattern === 'elise') {
-        // Authentic Beethoven Für Elise 3-note left-hand arpeggio during beats 0..1.5, resting for RH answer
-        const pat = notes.slice(0, 3);
-        for (let i = 0; i < pat.length && i * 0.5 < dur; i++) {
-          out.push({ beat: beat + i * 0.5, duration: 0.46, notes: [pat[i]], style, vel: vel * (i === 0 ? 1.12 : 0.86) });
         }
       } else if (pattern === 'edm_drop') {
         out.push({ beat, duration: Math.max(0.5, dur - 0.08), notes, style: 'edm', vel: vel * 1.05 });
@@ -102,6 +61,47 @@ window.MT = window.MT || {};
       beat += dur;
     }
     return out;
+  }
+
+  /**
+   * Reads a line of notes such as "E5/.5 D#5 C5+E5!/1 -".
+   * "/" gives the length in beats and stays until it changes, "+" joins a chord, "-" is a rest and
+   * a trailing "!" makes the chord a double tile.
+   */
+  function line(text) {
+    let dur = 1;
+    return text.trim().split(/\s+/).map((token) => {
+      const [head, length] = token.split('/');
+      if (length) dur = Number(length);
+      if (head === '-') return [null, dur];
+      const isDouble = head.endsWith('!');
+      return [(isDouble ? head.slice(0, -1) : head).split('+'), dur, isDouble ? 'd' : ''];
+    });
+  }
+
+  /**
+   * The left hand, or an inner voice, written as a line of notes. With `pedal`, everything rings on
+   * until the pedal changes: every `pedal` beats, counted from `from`.
+   */
+  function under(text, { vel = 0.42, pedal = 0, from = 0 } = {}) {
+    return parseMelody(line(text)).events.map((e) => {
+      if (!pedal) return { beat: e.beat, duration: e.duration, notes: e.notes, style: 'piano', vel };
+      const change = from + (Math.floor((e.beat - from + 0.01) / pedal) + 1) * pedal;
+      const leads = change - e.beat > pedal - 0.02;
+      return {
+        beat: e.beat,
+        duration: Math.max(e.duration, change - e.beat),
+        notes: e.notes,
+        style: 'piano',
+        vel: vel * (leads ? 1.12 : 0.88)
+      };
+    });
+  }
+
+  /** A song from its right hand (the tiles) and everything that plays under it. */
+  function piece(right, ...parts) {
+    const { events, totalBeats } = parseMelody(line(right));
+    return { events, accomp: parts.flat(), totalBeats };
   }
 
   /**
@@ -148,196 +148,101 @@ window.MT = window.MT || {};
     return out;
   }
 
-  // =========================================================================
-  // 12 ICONIC SONGS
-  // =========================================================================
-
-  // 1. Twinkle Twinkle Little Star (Mozart Variations — Warm-up Classic)
+  // 1. Ah vous dirai-je, Maman, K. 265 (Mozart): the theme, then the first half of Variation I twice, as printed
   function songTwinkle() {
-    const verse1 = [
-      ['C5', 1], ['C5', 1], ['G5', 1], ['G5', 1], ['A5', 1], ['A5', 1], ['G5', 2, 'h'],
-      ['F5', 1], ['F5', 1], ['E5', 1], ['E5', 1], ['D5', 1], ['D5', 1], ['C5', 2, 'h'],
-      ['G5', 1], ['G5', 1], ['F5', 1], ['F5', 1], ['E5', 1], ['E5', 1], ['D5', 2, 'h'],
-      ['G5', 1], ['G5', 1], ['F5', 1], ['F5', 1], ['E5', 1], ['E5', 1], ['D5', 2, 'h'],
-      ['C5', 1], ['C5', 1], ['G5', 1], ['G5', 1], ['A5', 1], ['A5', 1], ['G5', 2, 'h'],
-      ['F5', 1], ['F5', 1], ['E5', 1], ['E5', 1], ['D5', 1], ['D5', 1], [['C5', 'E5'], 2, 'hd']
-    ];
-    // Sparkling Mozart 8th-note variation!
-    const variation = [
-      ['C5', 0.5], ['E5', 0.5], ['C5', 0.5], ['E5', 0.5], ['G5', 0.5], ['E5', 0.5], ['G5', 0.5], ['E5', 0.5],
-      ['A5', 0.5], ['F5', 0.5], ['A5', 0.5], ['F5', 0.5], ['G5', 0.5], ['E5', 0.5], ['G5', 1, 't'],
-      ['F5', 0.5], ['D5', 0.5], ['F5', 0.5], ['D5', 0.5], ['E5', 0.5], ['C5', 0.5], ['E5', 0.5], ['C5', 0.5],
-      ['D5', 0.5], ['B4', 0.5], ['D5', 0.5], ['B4', 0.5], [['C5', 'G5'], 2, 'hd'],
-      ['G5', 0.5], ['E5', 0.5], ['G5', 0.5], ['E5', 0.5], ['F5', 0.5], ['D5', 0.5], ['F5', 0.5], ['D5', 0.5],
-      ['E5', 0.5], ['C5', 0.5], ['E5', 0.5], ['C5', 0.5], ['D5', 0.5], ['G4', 0.5], ['B4', 0.5], ['D5', 0.5],
-      ['C5', 0.5], ['E5', 0.5], ['G5', 0.5], ['C6', 0.5], ['A5', 0.5], ['F5', 0.5], ['A5', 0.5], ['C6', 0.5],
-      ['G5', 0.5], ['F5', 0.5], ['E5', 0.5], ['D5', 0.5], [['C5', 'E5', 'C6'], 2, 'hd']
-    ];
-    const parsed = parseMelody([...verse1, ...variation]);
-    const prog = [
-      [['C3', 'G3', 'E4'], 4, 'alberti'], [['F3', 'A3', 'C4'], 2, 'alberti'], [['C3', 'G3', 'E4'], 2, 'alberti'],
-      [['F3', 'A3', 'C4'], 2, 'alberti'], [['C3', 'G3', 'E4'], 2, 'alberti'], [['G3', 'B3', 'D4'], 2, 'alberti'], [['C3', 'G3', 'E4'], 2, 'block'],
-      [['C3', 'G3', 'E4'], 2, 'alberti'], [['F3', 'A3', 'C4'], 2, 'alberti'], [['C3', 'G3', 'E4'], 2, 'alberti'], [['G3', 'B3', 'D4'], 2, 'alberti'],
-      [['C3', 'G3', 'E4'], 2, 'alberti'], [['F3', 'A3', 'C4'], 2, 'alberti'], [['C3', 'G3', 'E4'], 2, 'alberti'], [['G3', 'B3', 'D4'], 2, 'alberti'],
-      [['C3', 'G3', 'E4'], 4, 'alberti'], [['F3', 'A3', 'C4'], 2, 'alberti'], [['C3', 'G3', 'E4'], 2, 'alberti'],
-      [['F3', 'A3', 'C4'], 2, 'alberti'], [['C3', 'G3', 'E4'], 2, 'alberti'], [['G3', 'B3', 'D4'], 2, 'alberti'], [['C3', 'E3', 'G3'], 2, 'block'],
-      // Variation chords
-      [['C3', 'G3', 'C4'], 4, 'arp8'], [['F3', 'C4', 'F4'], 2, 'arp8'], [['C3', 'G3', 'C4'], 2, 'arp8'],
-      [['F3', 'A3', 'C4'], 2, 'arp8'], [['C3', 'G3', 'E4'], 2, 'arp8'], [['G3', 'B3', 'D4'], 2, 'arp8'], [['C3', 'G3', 'C4'], 2, 'block'],
-      [['C3', 'G3', 'C4'], 2, 'arp8'], [['F3', 'C4', 'F4'], 2, 'arp8'], [['C3', 'G3', 'E4'], 2, 'arp8'], [['G3', 'B3', 'D4'], 2, 'arp8'],
-      [['C3', 'E3', 'G3'], 2, 'arp8'], [['F3', 'A3', 'C4'], 2, 'arp8'], [['G3', 'B3', 'D4'], 2, 'arp8'], [['C3', 'G3', 'C4'], 2, 'block']
-    ];
-    return { events: parsed.events, accomp: buildAccomp(prog, 'piano'), totalBeats: parsed.totalBeats };
+    const theme = 'C5/1 C5 G5 G5 A5 A5 G5/2 F5/1 F5 E5 E5 D5 D5/.75 E5/.25 C5/2';
+    const middle = 'G5/1 G5 F5 F5 E5 E5 D5/2';
+    const variation = `
+      D5/.25 C5 B4 C5 B4 C5 B4 C5 A5 G5 F#5 G5 F#5 G5 F#5 G5 G#5 A5 C6 B5 D6 C6 B5 A5
+      A5 G5 E6 D6 C6 B5 A5 G5 G5 F5 D6 C6 B5 A5 G5 F5 F5 E5 C6 B5 A5 G5 F5 E5
+      D5/.5 A5 G5 B4 C5/2`;
+    const bass = 'C3/1 C4 E4 C4 F4 C4 E4 C4 D4 B3 C4 A3 F3 G3 C3/2';
+    const middleBass = 'E4/1 G3 D4 G3 C4 G3 B3 G3';
+    return piece(
+      [theme, middle, middle, theme, variation, variation].join(' '),
+      under([bass, middleBass, middleBass, bass, bass, bass].join(' '), { vel: 0.44, pedal: 1 })
+    );
   }
 
-  // 2. Canon in D (Pachelbel): the first-violin line of the original score at half speed
-  // (one bass note = 2 beats). Theme, both eighth-note variations, then the famous fast one.
+  // 2. Canon in D (Pachelbel) at half speed: one bass note = 2 beats. The tiles are the first violin:
+  // theme, both eighth-note variations, then the famous fast one. The other two violins of the
+  // canon play along below it, over the cello line broken into chords.
   function songCanon() {
-    const theme = ['F#5', 'E5', 'D5', 'C#5', 'B4', 'A4', 'B4', 'C#5'].map((n) => [n, 2, 'h']);
-    // The two eighth-note variations sound an octave up, clear of the left hand
-    const eighths = [
-      'D5', 'F#5', 'A5', 'G5', 'F#5', 'D5', 'F#5', 'E5', 'D5', 'B4', 'D5', 'A5', 'G5', 'B5', 'A5', 'G5',
-      'F#5', 'D5', 'E5', 'C#6', 'D6', 'F#6', 'A6', 'A5', 'B5', 'G5', 'A5', 'F#5', 'D5', 'D6'
-    ].map((n) => [n, 1]);
-    const sigh = [['D6', 1.5, 't'], ['C#6', 0.5]];
-    // Each row: long-short-short twice, then a run of eight
-    const fast = [
-      ['A5', 'F#5', 'G5', 'A5', 'F#5', 'G5', 'A5', 'A4', 'B4', 'C#5', 'D5', 'E5', 'F#5', 'G5'],
-      ['F#5', 'D5', 'E5', 'F#5', 'F#4', 'G4', 'A4', 'B4', 'A4', 'G4', 'A4', 'F#4', 'G4', 'A4'],
-      ['G4', 'B4', 'A4', 'G4', 'F#4', 'E4', 'F#4', 'E4', 'D4', 'E4', 'F#4', 'G4', 'A4', 'B4'],
-      ['G4', 'B4', 'A4', 'B4', 'C#5', 'D5', 'A4', 'B4', 'C#5', 'D5', 'E5', 'F#5', 'G5', 'A5']
-    ].flatMap((row) => row.map((n, k) => [n, k === 0 || k === 3 ? 0.5 : 0.25]));
-
-    const parsed = parseMelody([...theme, ...eighths, ...sigh, ...fast, [['A4', 'D5', 'F#5'], 2, 'hd']]);
-
-    // Left hand: root, fifth, octave, tenth over the ground bass D A B F# G D G A
-    const ground = (vel) => [
-      ['D2', 'A2', 'D3', 'F#3'], ['A2', 'E3', 'A3', 'C#4'], ['B2', 'F#3', 'B3', 'D4'], ['F#2', 'C#3', 'F#3', 'A3'],
-      ['G2', 'D3', 'G3', 'B3'], ['D2', 'A2', 'D3', 'F#3'], ['G2', 'D3', 'G3', 'B3'], ['A2', 'E3', 'A3', 'C#4']
-    ].map((chord) => [chord, 2, 'arp8', vel]);
-    const accomp = buildAccomp([
-      ...ground(0.4), ...ground(0.44), ...ground(0.44), ...ground(0.46),
-      [['D2', 'A2', 'D3', 'F#3'], 2, 'block']
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const right = `
+      F#5/2 E5 D5 C#5 B4 A4 B4 C#5
+      D5/1 F#5 A5 G5 F#5 D5 F#5 E5 D5 B4 D5 A5 G5 B5 A5 G5
+      F#5 D5 E5 C#6 D6 F#6 A6 A5 B5 G5 A5 F#5 D5 D6 D6/1.5 C#6/.5
+      A5/.5 F#5/.25 G5 A5/.5 F#5/.25 G5 A5 A4 B4 C#5 D5 E5 F#5 G5
+      F#5/.5 D5/.25 E5 F#5/.5 F#4/.25 G4 A4 B4 A4 G4 A4 F#4 G4 A4
+      G4/.5 B4/.25 A4 G4/.5 F#4/.25 E4 F#4 E4 D4 E4 F#4 G4 A4 B4
+      G4/.5 B4/.25 A4 B4/.5 C#5/.25 D5 A4 B4 C#5 D5 E5 F#5 G5 A5
+      A4+D5+F#5!/2`;
+    // Voices of the second and third violin; under the variations they sound an octave lower
+    const second = 'D5/2 C#5 B4 A4 G4 F#4 G4 E4';
+    const both = 'D4+F#4/2 C#4+E4 B3+D4 A3+C#4 G3+B3 F#3+A3 G3+B3 E3+C#4';
+    const eighths = 'D4/1 F#4 A4 G4 F#4 D4 F#4 E4 D4 B3 D4 A4 G4 B4 A4 G4';
+    const cello = `
+      D3/.5 A3 D4 F#4 A2 E3 A3 C#4 B2 F#3 B3 D4 F#2 C#3 F#3 A3
+      G2 D3 G3 B3 D2 A2 D3 F#3 G2 D3 G3 B3 A2 E3 A3 C#4`;
+    return piece(
+      right,
+      under([second, both, eighths, both].join(' '), { vel: 0.34 }),
+      under([cello, cello, cello, cello, 'D2+A2+D3+F#3/2'].join(' '), { vel: 0.42, pedal: 2 })
+    );
   }
 
-  // 3. Für Elise (Beethoven) — 100% authentic LH/RH dialogue!
+  // 3. Für Elise, WoO 59 (Beethoven): the whole first part, one sixteenth = half a beat
   function songFurElise() {
-    const motif = [
-      ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5], ['B4', 0.5], ['D5', 0.5], ['C5', 0.5],
-      ['A4', 1.5, 'h'], ['C4', 0.5], ['E4', 0.5], ['A4', 0.5],
-      ['B4', 1.5, 'h'], ['E4', 0.5], ['G#4', 0.5], ['B4', 0.5],
-      ['C5', 1.5, 'h'], ['E4', 0.5]
-    ];
-    const motifEnd = [
-      ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5], ['B4', 0.5], ['D5', 0.5], ['C5', 0.5],
-      ['A4', 1.5, 'h'], ['C4', 0.5], ['E4', 0.5], ['A4', 0.5],
-      ['B4', 1.5, 'h'], ['E4', 0.5], ['C5', 0.5], ['B4', 0.5],
-      [['A4', 'C5'], 2, 'hd']
-    ];
-    const bSec = [
-      ['B4', 0.5], ['C5', 0.5], ['D5', 0.5],
-      ['E5', 1.5, 'h'], ['G4', 0.5], ['F5', 0.5], ['E5', 0.5],
-      ['D5', 1.5, 'h'], ['F4', 0.5], ['E5', 0.5], ['D5', 0.5],
-      ['C5', 1.5, 'h'], ['E4', 0.5], ['D5', 0.5], ['C5', 0.5],
-      ['B4', 1.5, 'h'], ['E4', 0.5], ['E5', 0.5], ['E4', 0.5],
-      ['E5', 0.5], ['E6', 0.5], ['D#5', 0.5], ['E5', 0.5], ['D#5', 0.5], ['E5', 0.5]
-    ];
-    const parsed = parseMelody([...motif, ...motifEnd, ...bSec, ...motif, ...motifEnd]);
-    const accomp = buildAccomp([
-      [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'elise'],
-      [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'block'],
-      [null, 1.5],
-      [['C3', 'G3', 'C4'], 3, 'elise'], [['G2', 'G3', 'B3'], 3, 'elise'], [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'B2', 'E3'], 3, 'elise'],
-      [null, 3],
-      [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'elise'],
-      [null, 4],
-      [['A2', 'E3', 'A3'], 3, 'elise'], [['E2', 'E3', 'G#3'], 3, 'elise'], [['A2', 'E3', 'A3'], 2, 'block']
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const right = `
+      E5/.5 D#5 E5 D#5 E5 B4 D5 C5 A4/1.5 C4/.5 E4 A4 B4/1.5 E4/.5 G#4 B4 C5/1.5 E4/.5 E5 D#5 E5 D#5 E5 B4 D5
+      C5 A4/1.5 C4/.5 E4 A4 B4/1.5 E4/.5 C5 B4 A4/2 A4/1.5 B4/.5 C5 D5 E5/1.5 G4/.5 F5 E5 D5/1.5 F4/.5 E5 D5
+      C5/1.5 E4/.5 D5 C5 B4/1.5 E4/.5 E5 -/1 E5/.5 E6 -/1 D#5/.5 E5/1.5 D#5/.5 E5 D#5 E5 D#5 E5 B4 D5 C5
+      A4/1.5 C4/.5 E4 A4 B4/1.5 E4/.5 G#4 B4 C5/1.5 E4/.5 E5 D#5 E5 D#5 E5 B4 D5 C5 A4/1.5 C4/.5 E4 A4 B4/1.5
+      E4/.5 C5 B4 A4/2`;
+    const left = `
+      -/4 A2/.5 E3 A3 -/1.5 E2/.5 E3 G#3 -/1.5 A2/.5 E3 A3 -/4.5 A2/.5 E3 A3 -/1.5 E2/.5 E3 G#3 -/1.5 A2/.5 E3
+      A3/1 A2/.5 E3 A3 -/1.5 C3/.5 G3 C4 -/1.5 G2/.5 G3 B3 -/1.5 A2/.5 E3 A3 -/1.5 E2/.5 E3 E4 -/1 E4/.5 E5
+      -/1 D#5/.5 E5 -/1 D#5/.5 E5 -/4.5 A2/.5 E3 A3 -/1.5 E2/.5 E3 G#3 -/1.5 A2/.5 E3 A3 -/4.5 A2/.5 E3 A3
+      -/1.5 E2/.5 E3 G#3 -/1.5 A2/.5 E3 A3/1`;
+    return piece(right, under(left, { vel: 0.44, pedal: 1.5, from: 1 }));
   }
 
-  // 4. Nocturne Op. 9 No. 2 (Chopin) — Authentic Eb Major 12/8 waltz harmony!
+  // 4. Nocturne Op. 9 No. 2 (Chopin): the theme and its ornamented repeat, one eighth = half a beat
   function songNocturne() {
-    const seq = [
-      ['Bb4', 0.5],
-      // Phrase 1 (24 beats = 8 waltz bars of 3 beats each)
-      ['G5', 2, 'h'], ['F5', 0.5], ['G5', 0.5],          // Bar 1 (Eb)
-      ['F5', 1.5, 'h'], ['Eb5', 1], ['Bb4', 0.5],        // Bar 2 (Bb7 -> Eb)
-      ['G5', 1.5, 'h'], ['C5', 0.5], ['Eb5', 1],         // Bar 3 (Cm)
-      ['C6', 1.5, 'h'], ['Bb5', 0.5], ['G5', 0.5], ['F5', 0.5], // Bar 4 (Fm7 -> Bb7)
-      ['G5', 1.5, 'h'], ['D5', 0.5], ['Eb5', 1],         // Bar 5 (Eb)
-      ['C5', 1.5, 'h'], ['Bb4', 1], ['G4', 0.5],         // Bar 6 (Cm)
-      ['Ab4', 1.5, 'h'], ['G4', 0.5], ['F4', 1],         // Bar 7 (Fm)
-      ['D5', 1.5, 'h'], ['C5', 1], ['Bb4', 0.5],         // Bar 8 (Bb7)
-      // Phrase 2 (24 beats — expressive ornamented reprise!)
-      ['G5', 1.5, 'h'], ['F5', 0.5], ['G5', 0.5], ['Ab5', 0.5], // Bar 9 (Eb)
-      ['F5', 1.5, 'h'], ['Eb5', 1], ['Bb4', 0.5],        // Bar 10 (Bb7)
-      ['G5', 1], ['C5', 0.5], ['Eb5', 0.5], ['G5', 1],   // Bar 11 (Cm)
-      [['C6', 'Eb5'], 1.5, 'hd'], ['Bb5', 0.5], ['G5', 0.5], ['F5', 0.5], // Bar 12 (Ab -> Bb7)
-      ['G5', 1], ['F5', 0.5], ['Eb5', 0.5], ['G5', 1],   // Bar 13 (Eb)
-      ['Ab5', 1], ['G5', 0.5], ['F5', 0.5], ['C5', 1],   // Bar 14 (Fm)
-      ['F5', 1.5, 'h'], ['Eb5', 0.5], ['D5', 1],         // Bar 15 (Bb7)
-      [['Eb5', 'G5'], 3, 'hd']                           // Bar 16 (Eb final)
-    ];
-    const parsed = parseMelody(seq);
-    const accomp = buildAccomp([
-      [null, 0.5],
-      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 1.5, 'block'], [['Eb3', 'Bb3', 'G4'], 1.5, 'block'],
-      [['C3', 'G3', 'Eb4'], 3, 'waltz'], [['F2', 'C3', 'Ab3'], 3, 'waltz'],
-      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['C3', 'G3', 'Eb4'], 3, 'waltz'],
-      [['F2', 'C3', 'Ab3'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 3, 'waltz'],
-      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['Bb2', 'F3', 'D4'], 1.5, 'block'], [['Eb3', 'Bb3', 'G4'], 1.5, 'block'],
-      [['C3', 'G3', 'Eb4'], 3, 'waltz'], [['Ab2', 'Eb3', 'C4'], 3, 'waltz'],
-      [['Eb3', 'Bb3', 'G4'], 3, 'waltz'], [['F2', 'C3', 'Ab3'], 3, 'waltz'],
-      [['Bb2', 'F3', 'D4'], 3, 'waltz'], [['Eb3', 'Bb3', 'Eb4'], 3, 'block']
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const right = `
+      A#4/.5 G5/2 F5/.5 G5 F5/1.5 D#5/1 A#4/.5 G5/1 C5/.5 C6/1 G5/.5 A#5/1.5 G#5/1 G5/.5 F5/1.5 G5/1 D5/.5
+      D#5/1.5 C5 A#4/.5 D6 C6 A#5/.25 G#5 G5 G#5 C5 D5 D#5/2.5 A#4/.5 G5/1.5 F5/.25 G5 F5 E5 F5 G5 F5/.5
+      D#5/1.25 F5/.25 D#5 D5 D#5 F5 G5 B4 C5 C#5 C5 F5 E5 G#5 G5 C#6 C6 G5 A#5/1.5 G#5/1 G5/.5 F5/1.5 G5/.5 G5
+      D5 D#5/1.5 C5 A#4/.5 D6 C6 A#5/.25 G#5 G5 G#5 C5 D5 D#5/2 D5/.5 G4+D#5/2`;
+    const left = `
+      -/.5 D#2 G3+D#4 A#3+D#4+G4 D#3 G#3+D4 B3+D4+G#4 D#2 G3+D#4 A#3+D#4+G4 D2 G3+D#4 A#3+D#4+G4 C2 G3+E4
+      A#3+E4+G4 C3 G3+E4 C4+E4+A#4 F2 F3+C#4 A#3+C#4+E4 F2 F3+C4 G#3+C4+F4 A#2 F3+D4 A#3+D4+G#4 B2 G3+F4
+      D4+F4+G4 C3 G3+D#4 C4+D#4+G4 A2 F#3+D#4 C4+D#4+F#4 A#2 F3+D#4 A#3+D#4+G#4 A#1 F3+D4 A#3+G#4 D#2 G3+D#4
+      A#3+D#4+G4 D#3 G3+D#4 A#3+D#4+G4 D#3 G3+D#4 A#3+D#4+G4 D#3 G#3+D4 B3+D4+G#4 D#3 G3+D#4 A#3+D#4+G4 D3
+      G3+D#4 A#3+D#4+G4 C3 G3+E4 A#3+E4+G4 C3 G3+E4 C4+E4+A#4 F2 F3+C#4 A#3+C#4+E4 F2 F3+C4 G#3+C4+F4 A#2
+      F3+D4 A#3+D4+G#4 B2 G3+F4 D4+F4+G4 C3 G3+D#4 C4+D#4+G4 A2 F#3+D#4 C4+D#4+F#4 A#2 F3+D#4 A#3+D#4+G#4 A#1
+      F3+D4 A#3+G#4 D#2 G3+D#4 A#3+D#4+G4 D#3 G3+D#4 D#2+A#2+D#3+G3/2`;
+    return piece(right, under(left, { vel: 0.4, pedal: 1.5, from: 0.5 }));
   }
 
-  // 5. Swan Lake Theme (Tchaikovsky) — Exact B-minor romantic harmonies!
+  // 5. Swan Lake, Act II scene (Tchaikovsky): the oboe theme in B minor, its climb and return; arpeggios for the harp
   function songSwanLake() {
-    const seq = [
-      // Statement 1 (16 beats)
-      ['F#5', 2, 'h'], ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['E5', 0.5],
-      ['F#5', 1.5, 'h'], ['D5', 0.5], ['F#5', 1.5, 'h'], ['D5', 0.5],
-      ['F#5', 1.5, 'h'], ['B4', 0.5], ['D5', 1], ['B4', 1],
-      ['G4', 1], ['D5', 1], ['B4', 2, 'h'],
-      // Statement 2 (16 beats)
-      ['F#5', 2, 'h'], ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['E5', 0.5],
-      ['F#5', 1.5, 'h'], ['D5', 0.5], ['F#5', 1.5, 'h'], ['D5', 0.5],
-      ['F#5', 1.5, 'h'], ['B4', 0.5], ['D5', 1], ['B4', 1],
-      ['G4', 1], ['D5', 1], ['B4', 2, 'h'],
-      // Soaring Climax (16 beats)
-      ['E5', 0.5], ['F#5', 0.5], ['G5', 1], ['A5', 1], ['B5', 1.5, 'h'], ['A5', 0.5],
-      ['G5', 1], ['F#5', 1], ['G5', 1.5, 'h'], ['E5', 0.5],
-      ['D5', 0.5], ['E5', 0.5], ['F#5', 1], ['G5', 1], [['A5', 'D5'], 1.5, 'hd'], ['G5', 0.5],
-      ['F#5', 1], ['E5', 1], ['F#5', 2, 'h'],
-      // Dramatic Reprise & Resolution (16 beats)
-      [['F#5', 'B5'], 2, 'hd'], ['B4', 0.5], ['C#5', 0.5], ['D5', 0.5], ['E5', 0.5],
-      [['F#5', 'D5'], 1.5, 'hd'], ['D5', 0.5], [['F#5', 'D5'], 1.5, 'hd'], ['D5', 0.5],
-      ['F#5', 1], ['E5', 0.5], ['D5', 0.5], ['C#5', 1], ['A#4', 1],
-      [['B4', 'F#5'], 4, 'hd']
-    ];
-    const parsed = parseMelody(seq);
-    const accomp = buildAccomp([
-      [['B2', 'F#3', 'D4'], 4, 'arp8'], [['B2', 'F#3', 'D4'], 4, 'arp8'],
-      [['B2', 'F#3', 'D4'], 4, 'arp8'], [['G2', 'D3', 'B3'], 2, 'arp8'], [['B2', 'F#3', 'D4'], 2, 'block'],
-      [['B2', 'F#3', 'D4'], 4, 'arp8'], [['B2', 'F#3', 'D4'], 4, 'arp8'],
-      [['B2', 'F#3', 'D4'], 4, 'arp8'], [['G2', 'D3', 'B3'], 2, 'arp8'], [['B2', 'F#3', 'D4'], 2, 'block'],
-      // Climax harmonies (18 beats): Em(4) + Em(5) -> D(2) + G(1) + D(2) + F#7(4)
-      [['E2', 'B2', 'G3'], 4, 'arp8'], [['E2', 'B2', 'G3'], 5, 'arp8'],
-      [['D2', 'A2', 'F#3'], 2, 'arp8'], [['G2', 'D3', 'B3'], 1, 'block'], [['D2', 'A2', 'F#3'], 2, 'arp8'],
-      [['F#2', 'C#3', 'A#3'], 4, 'arp8'],
-      // Reprise harmonies (16 beats): Bm(4) -> Bm(4) -> Bm(2) + F#7(2) -> Bm(4)
-      [['B2', 'F#3', 'D4'], 4, 'pulse8'], [['B2', 'F#3', 'D4'], 4, 'pulse8'],
-      [['B2', 'F#3', 'D4'], 2, 'pulse8'], [['F#2', 'C#3', 'A#3'], 2, 'pulse8'], [['B2', 'F#3', 'B3'], 4, 'block']
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const right = `
+      F#5/2 B4/.5 C#5 D5 E5 F#5/1.5 D5/.5 F#5/1.5 D5/.5 F#5/1.5 B4/.5 D5 B4 G4 D5 B4/2.5 E5/.5 D5 C#5 F#5/2
+      B4/.5 C#5 D5 E5 F#5/1.5 D5/.5 F#5/1.5 D5/.5 F#5/1.5 B4/.5 D5 B4 G4 D5 B4/3 B4/1 C#5/1 D5 E5 F#5/.5 G5
+      A5/1.5 G5/.5 F#5/1 G5/.5 A5 B5/1.5 A5/.5 G5/1 A5/.5 B5 C#6/1.5 B5/.5 F#5 D5 C#5 B4 C#5/1 D5 E5 F#5/.5 G5
+      A5/1.5 G5/.5 F#5/1 G5/.5 A5 B5/1.5 A5/.5 G5/1 A5/.5 B5 C6/1.5 G5/.5 E5/1 G5/.5 C6 C#6/1.5 G#5/.5 C#6/1.5
+      F#5/.5 F#5/2 B4/.5 C#5 D5 E5 F#5/1.5 D5/.5 F#5/1.5 D5/.5 F#5/1.5 B4/.5 D5 B4 G4 D5 F#4+B4!/4`;
+    const [Bm, G, D, C] = ['B2/.5 F#3 B3 D4', 'G2/.5 D3 G3 B3', 'D3/.5 A3 D4 F#4', 'C3/.5 G3 C4 E4'];
+    const [Fs, Fs7, Cs, Em] = ['F#2/.5 C#3 F#3 A#3', 'F#2/.5 C#3 E3 A#3', 'C#3/.5 G#3 C#4 F4', 'E3/.5 B3 E4 B3'];
+    const theme = [Bm, Bm, Bm, Bm, Bm, G];
+    const climb = [Fs7, Fs7, D, D, G, G];
+    const left = [
+      ...theme, Em, Fs, ...theme, Bm, Bm,
+      ...climb, Fs, Bm, ...climb, C, C, Cs, Fs,
+      ...theme, 'B1+F#2+B2+D3/4'
+    ].join(' ');
+    return piece(right, under(left, { vel: 0.42, pedal: 2 }));
   }
 
   // 6. Faded Horizons (Emotional EDM Piano Pop in D#m - B - F# - C#!)
@@ -441,210 +346,123 @@ window.MT = window.MT || {};
     return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
   }
 
-  // 8. Turkish March — Rondo Alla Turca (Mozart) — Exact bar-locked march bass!
+  // 8. Rondo alla Turca, K. 331 (Mozart): the A minor march, its C major part and the A major chorus
   function songTurkishMarch() {
-    // aPart = 17.0 beats exact
-    const aPart = [
-      ['B4', 0.25], ['A4', 0.25], ['G#4', 0.25], ['A4', 0.25], ['C5', 1],
-      ['D5', 0.25], ['C5', 0.25], ['B4', 0.25], ['C5', 0.25], ['E5', 1],
-      ['F5', 0.25], ['E5', 0.25], ['D#5', 0.25], ['E5', 0.25],
-      ['B5', 0.25], ['A5', 0.25], ['G#5', 0.25], ['A5', 0.25], ['B5', 0.25], ['A5', 0.25], ['G#5', 0.25], ['A5', 0.25],
-      ['C6', 1], [['A5', 'C6'], 0.5, 'd'], [['C6', 'E6'], 0.5, 'd'],
-      ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['A5', 0.5], ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['A5', 0.5],
-      ['B5', 0.5], ['A5', 0.5], ['G5', 0.5], ['F#5', 0.5], [['E5', 'B5'], 2, 'hd']
-    ];
-    // bPart = 8.0 beats exact
-    const bPart = [
-      [['C5', 'E5'], 0.5, 'd'], [['D5', 'F5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'],
-      ['A5', 0.25], ['G5', 0.25], ['F5', 0.25], ['E5', 0.25], ['D5', 1],
-      [['C5', 'E5'], 0.5, 'd'], [['D5', 'F5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'], [['E5', 'G5'], 0.5, 'd'],
-      ['A5', 0.25], ['G5', 0.25], ['F5', 0.25], ['E5', 0.25], ['D5', 1]
-    ];
-    // chorus = 16.0 beats exact (Heroic A-Major Janissary Chorus!)
-    const chorus = [
-      [['A4', 'A5'], 0.5, 'd'], [['B4', 'B5'], 0.5, 'd'], [['C#5', 'C#6'], 0.5, 'd'], [['C#5', 'C#6'], 0.5, 'd'],
-      ['C#6', 0.25], ['D6', 0.25], ['C#6', 0.25], ['B5', 0.25], ['A5', 0.5], ['G#5', 0.5],
-      ['F#5', 0.5], ['G#5', 0.5], ['A5', 0.5], ['B5', 0.5], ['G#5', 0.5], ['E5', 0.5], ['A5', 1],
-      [['A4', 'A5'], 0.5, 'd'], [['B4', 'B5'], 0.5, 'd'], [['C#5', 'C#6'], 0.5, 'd'], [['C#5', 'C#6'], 0.5, 'd'],
-      ['C#6', 0.25], ['D6', 0.25], ['C#6', 0.25], ['B5', 0.25], ['A5', 0.5], ['G#5', 0.5],
-      ['F#5', 0.5], ['B5', 0.5], ['G#5', 0.5], ['E5', 0.5], [['A5', 'C#6', 'A6'], 2, 'hd']
-    ];
-    const parsed = parseMelody([...aPart, ...bPart, ...aPart, ...chorus]);
-    const aPartChords = [
-      [null, 1],
-      [['A2', 'E3', 'A3'], 2, 'march'], [['A2', 'E3', 'C4'], 2, 'march'],
-      [['E2', 'B2', 'G#3'], 2, 'march'], [['A2', 'E3', 'A3'], 2, 'march'],
-      [['A2', 'E3', 'C4'], 2, 'march'], [['E2', 'B2', 'G3'], 2, 'march'],
-      [['B2', 'F#3', 'A3'], 2, 'march'], [['E2', 'B2', 'E3'], 2, 'block']
-    ]; // sum = 1+2+2+2+2+2+2+2+2 = 17.0 beats exact!
-    const accomp = buildAccomp([
-      ...aPartChords,
-      [['C3', 'G3', 'E4'], 2, 'march'], [['G2', 'D3', 'B3'], 2, 'march'],
-      [['C3', 'G3', 'E4'], 2, 'march'], [['G2', 'D3', 'B3'], 2, 'march'],
-      ...aPartChords,
-      [['A2', 'E3', 'C#4'], 4, 'march', 0.55], [['D2', 'A2', 'F#3'], 2, 'march', 0.55], [['E2', 'B2', 'G#3'], 1, 'march', 0.55], [['A2', 'E3', 'C#4'], 1, 'march', 0.55],
-      [['A2', 'E3', 'C#4'], 4, 'march', 0.55], [['D2', 'A2', 'F#3'], 1, 'march', 0.55], [['E2', 'B2', 'G#3'], 1, 'march', 0.55],
-      [['A2', 'E3', 'A3'], 2, 'block', 0.6]
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const right = `
+      B4/.25 A4 G#4 A4 C5/1 D5/.25 C5 B4 C5 E5/1 F5/.25 E5 D#5 E5 B5 A5 G#5 A5 B5 A5 G#5 A5 C6/1 A5/.5 C6 B5
+      F#5+A5! E5+G5 F#5+A5 B5 F#5+A5! E5+G5 F#5+A5 B5 F#5+A5! E5+G5 D#5+F#5 E5/1 C5+E5!/.5 D5+F5 E5+G5 E5+G5
+      A5/.25 G5 F5 E5 B4+D5/.5 G4 C5+E5! D5+F5 E5+G5 E5+G5 A5/.25 G5 F5 E5 B4+D5/1 A4+C5!/.5 B4+D5 C5+E5 C5+E5
+      F5/.25 E5 D5 C5 G#4+B4/.5 E4 A4+C5! B4+D5 C5+E5 C5+E5 F5/.25 E5 D5 C5 G#4+B4/1 B4/.25 A4 G#4 A4 C5/1
+      D5/.25 C5 B4 C5 E5/1 F5/.25 E5 D#5 E5 B5 A5 G#5 A5 B5 A5 G#5 A5 C6/1 A5/.5 B5 C6 B5 A5 G#5 A5 E5 F5 D5
+      C5/1 B4 A4 A4+A5!/.5 B4+B5 C#5+C#6/1 A4+A5!/.5 B4+B5 C#5+C#6 B4+B5 A4+A5! G#4+G#5 F#4+F#5 G#4+G#5 A4+A5!
+      B4+B5 G#4+G#5 E4+E5 A4+A5! B4+B5 C#5+C#6/1 A4+A5!/.5 B4+B5 C#5+C#6 B4+B5 A4+A5! G#4+G#5 F#4+F#5 B4+B5
+      G#4+G#5! E4+E5 A4+A5/1`;
+    const left = `
+      -/1 A3/.5 C4+E4 C4+E4 C4+E4 A3 C4+E4 C4+E4 C4+E4 A3 C4+E4 A3 C4+E4 A3 C4+E4 C4+E4 C4+E4 E3 B3+E4 B3+E4
+      B3+E4 E3 B3+E4 B3+E4 B3+E4 E3 B3+E4 B2 B3 E3/2 C3/.5 C4 E3 E4 G3/2 C3/.5 C4 E3 E4 G3/2 A2/.5 A3 C3 C4
+      E3/2 A2/.5 A3 C3 C4 E3/2 A3/.5 C4+E4 C4+E4 C4+E4 A3 C4+E4 C4+E4 C4+E4 A3 C4+E4 A3 C4+E4 F3 A3+D#4 A3+D#4
+      A3+D#4 E3 A3+E4 D3 F3+B3 C3 E3+A3 D3 F3+B3 E3+A3 E3+A3 E3+G#3 E3+G#3 A2+A3/2 A3/.5 A3 A3 A3 A3 A3 A3 A3
+      D3 D3 D#3 D#3 E3 E3 E3 E3 A3 A3 A3 A3 A3 A3 A3 A3 D3 D3 E3 E3 A2/1`;
+    return piece(right, under(left, { vel: 0.4, pedal: 1 }));
   }
 
-  // 9. Hungarian Dance No. 5 (Brahms) — Authentic Gypsy turn sequence!
+  // 9. Hungarian Dance No. 5 (Brahms) in F sharp minor: both Allegro parts and the start of the Vivace
   function songHungarian5() {
-    const themeA = [
-      ['C#5', 1.5, 'h'], ['F#5', 0.5], ['A5', 1.5, 'h'], ['F#5', 0.5],
-      ['E#5', 0.75], ['F#5', 0.25], ['G#5', 0.5], ['F#5', 0.5], ['D5', 2, 'h'],
-      ['B4', 0.5], ['D5', 0.5], ['C#5', 0.5], ['B4', 0.5], ['A4', 0.5], ['C#5', 0.5], ['B4', 0.5], ['A4', 0.5],
-      ['G#4', 0.5], ['B4', 0.5], ['A4', 0.5], ['G#4', 0.5], [['F#4', 'F#5'], 2, 'hd'],
-      // Repeat an octave higher with dramatic power!
-      ['C#6', 1.5, 'h'], ['F#6', 0.5], ['A6', 1.5, 'h'], ['F#6', 0.5],
-      ['F6', 0.75], ['F#6', 0.25], ['G#6', 0.5], ['F#6', 0.5], ['D6', 2, 'h'],
-      ['B5', 0.5], ['D6', 0.5], ['C#6', 0.5], ['B5', 0.5], ['A5', 0.5], ['C#6', 0.5], ['B5', 0.5], ['A5', 0.5],
-      [['G#5', 'B5'], 0.5, 'd'], ['B5', 0.5], ['A5', 0.5], ['G#5', 0.5], [['F#5', 'C#6'], 2, 'hd']
+    const right = `
+      C#5/1.5 F#5/.5 A5/1.5 F#5/.5 F5/1.5 F#5/.25 G#5 F#5/2 D5/1.5 E5/.25 F#5 C#5/2 B4/.25 A4 A4 G#4 G#4/.75
+      C#5/.25 F#4/2 C#5/1.5 F#5/.25 A5 C#6/1.5 A5/.5 G#5/1.5 A5/.25 B5 A5/2 D6/.25 E6 F#6 D6 C#6 D6 E6 C#6 B5
+      C#6 D6 B5 A5 B5 C#6 A5 B5 A5 A5 G#5 G#5/.75 C#6/.25 F#5/2 C#6/1 C#6 D6/1.5 C#6/1 B5 A#5/.25 B5 C#6 B5
+      A#5 C#6 B5/1 B5 B5 C#6/1.5 B5/1 A5 G#5/.25 A5 B5 A5 G#5 B5 A5/1 G#5 G#5 B5/.5 A5/1 G#5 F#5 F5/.25 F#5
+      G#5 F#5 F5 G#5 F#5/1 C#6/.5 -/1.25 C#5/.25 D#5/1 F5 F#5/.5 F#5/1 F5/.25 F#5 G#5 F#5 F5 G#5 F#5/1 F#5/.5
+      C#5 C#5 C#5 C#5 B4 A#4 B4 C#5 C#5 C#5 C#5 F#5 C#5 C#5 C#5 C#5 B4 A#4 G#4 F#4 F#4 F#4 F#4`;
+    // The usual bass-and-chord accompaniment, built on the harmony of the score
+    const [Fm, Cs, Bm, Bm6] = [
+      'F#2/.5 F#3+A3+C#4 C#3 F#3+A3+C#4', 'C#3/.5 F3+G#3+B3 G#2 F3+G#3+B3',
+      'B2/.5 F#3+B3+D4 F#2 F#3+B3+D4', 'B2/.5 F#3+G#3+D4 F#2 F#3+G#3+D4'
     ];
-    // Fiery Vivace Dance!
-    const vivace = [
-      [['F#5', 'A5'], 0.5, 'd'], ['G#5', 0.25], ['A5', 0.25], ['B5', 0.5], ['A5', 0.5],
-      ['G#5', 0.25], ['F#5', 0.25], ['E5', 0.25], ['F#5', 0.25], ['G#5', 0.5], ['E5', 0.5],
-      [['D5', 'F#5'], 0.5, 'd'], ['E5', 0.25], ['F#5', 0.25], ['G#5', 0.5], ['F#5', 0.5],
-      ['E5', 0.25], ['D5', 0.25], ['C#5', 0.25], ['D5', 0.25], ['E5', 0.5], ['C#5', 0.5],
-      ['F#5', 0.25], ['G#5', 0.25], ['A5', 0.25], ['B5', 0.25], ['C#6', 0.25], ['B5', 0.25], ['A5', 0.25], ['G#5', 0.25],
-      ['F#5', 0.25], ['A5', 0.25], ['C#6', 0.25], ['F#6', 0.25], [['F#5', 'A5', 'F#6'], 2, 'hd']
+    const [Fs7, E7, A, D, Fs] = [
+      'F#2/.5 F#3+A#3+E4 C#3 F#3+A#3+E4', 'E2/.5 E3+G#3+D4 B2 E3+G#3+D4', 'A2/.5 E3+A3+C#4 E2 E3+A3+C#4',
+      'D3/.5 F#3+A3+D4 A2 F#3+A3+D4', 'F#2/.5 F#3+A#3+C#4 C#3 F#3+A#3+C#4'
     ];
-    const parsed = parseMelody([...themeA, ...vivace]);
-    const accomp = buildAccomp([
-      [['F#2', 'C#3', 'A3'], 4, 'march'], [['C#2', 'G#2', 'F3'], 2, 'march'], [['D2', 'A2', 'F#3'], 2, 'march'],
-      [['B2', 'F#3', 'D4'], 2, 'march'], [['F#2', 'C#3', 'A3'], 2, 'march'], [['C#2', 'G#2', 'F3'], 2, 'march'], [['F#2', 'C#3', 'F#3'], 2, 'block'],
-      [['F#2', 'C#3', 'A3'], 4, 'march', 0.52], [['C#2', 'G#2', 'F3'], 2, 'march', 0.52], [['D2', 'A2', 'F#3'], 2, 'march', 0.52],
-      [['B2', 'F#3', 'D4'], 2, 'march', 0.52], [['F#2', 'C#3', 'A3'], 2, 'march', 0.52], [['C#2', 'G#2', 'F3'], 2, 'march', 0.52], [['F#2', 'C#3', 'F#3'], 2, 'block', 0.56],
-      [['F#2', 'C#3', 'A3'], 2, 'pulse8', 0.56], [['E2', 'B2', 'G#3'], 2, 'pulse8', 0.56],
-      [['D2', 'A2', 'F#3'], 2, 'pulse8', 0.56], [['C#2', 'G#2', 'F3'], 2, 'pulse8', 0.56],
-      [['F#2', 'C#3', 'A3'], 2, 'pulse8', 0.6], [['F#2', 'C#3', 'F#3'], 3, 'block', 0.65]
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const end = 'F#2/.5 F#3+A3+C#4 F#2+C#3/1';
+    const left = [
+      Fm, Fm, Cs, Fm, Bm, Fm, Cs, end,
+      Fm, Fm, Bm6, Fm, 'D3/.5 F#3+A3+D4 C#3 E3+G#3+C#4', 'B2/.5 F#3+B3+D4 A2 E3+A3+C#4', Cs, end,
+      Fs7, Fs7, Bm, Bm, E7, E7, A, A,
+      Cs, Cs, D, 'C#3/.5 F3+G#3+B3 F#2 F#3+A3+C#4', 'C#3/.5 F3+G#3+B3 -/1', 'C#3/.5 F3+B3 C#3 F3+B3', Fm, 'C#3/.5 F3+G#3+B3 F#2+C#3/1',
+      Fs, Cs, Fs, Fs, Cs, 'F#2/.5 F#3+A#3+C#4 F#2+C#3/1'
+    ].join(' ');
+    return piece(right, under(left, { vel: 0.42, pedal: 1 }));
   }
 
-  // 10. Moonlight Sonata 3rd Mov. (Beethoven) — EXTREME Arpeggio Boss
+  // 10. Moonlight Sonata, 3rd movement (Beethoven): bars 1 to 14, up to the first fermata
   function songMoonlight3() {
-    const arpBar = (notes, topChord) => [
-      [notes[0], 0.25], [notes[1], 0.25], [notes[2], 0.25], [notes[3], 0.25],
-      [notes[4], 0.25], [notes[5], 0.25], [notes[6], 0.25], [notes[7], 0.25],
-      [notes[8], 0.25], [notes[9], 0.25], [notes[10], 0.25], [notes[11], 0.25],
-      [topChord, 0.5, 'd'], [topChord, 0.5, 'd']
-    ];
-    const bar1 = arpBar(['G#4', 'C#5', 'E5', 'G#5', 'C#5', 'E5', 'G#5', 'C#6', 'E5', 'G#5', 'C#6', 'E6'], ['G#5', 'G#6']);
-    const bar2 = arpBar(['A4', 'C#5', 'F#5', 'A5', 'C#5', 'F#5', 'A5', 'C#6', 'F#5', 'A5', 'C#6', 'F#6'], ['A5', 'A6']);
-    const bar3 = arpBar(['G#4', 'B#4', 'D#5', 'G#5', 'B#4', 'D#5', 'G#5', 'C6', 'D#5', 'G#5', 'C6', 'D#6'], ['G#5', 'G#6']);
-    const storm = [
-      ['G#5', 0.25], ['F#5', 0.25], ['E5', 0.25], ['D#5', 0.25], ['C#5', 0.25], ['D#5', 0.25], ['E5', 0.25], ['F#5', 0.25],
-      ['G#5', 0.25], ['A5', 0.25], ['B5', 0.25], ['C#6', 0.25], ['D#6', 0.25], ['E6', 0.25], ['F#6', 0.25], ['G#6', 0.25],
-      [['E6', 'G#6'], 0.5, 'd'], ['D#6', 0.25], ['C#6', 0.25], [['B5', 'D#6'], 0.5, 'd'], ['A5', 0.25], ['G#5', 0.25],
-      [['F#5', 'A5'], 0.5, 'd'], ['E5', 0.25], ['D#5', 0.25], [['C#5', 'E5'], 0.5, 'd'], ['B4', 0.25], ['A4', 0.25],
-      ['G#4', 0.25], ['C#5', 0.25], ['E5', 0.25], ['G#5', 0.25], ['C#6', 0.25], ['E6', 0.25], ['G#6', 0.25], ['C#7', 0.25],
-      [['C#5', 'G#5', 'C#6'], 2, 'hd']
-    ];
-    const bar4 = arpBar(['B4', 'D#5', 'F#5', 'B5', 'D#5', 'F#5', 'B5', 'D#6', 'F#5', 'B5', 'D#6', 'F#6'], ['B5', 'B6']);
-    const finale = [
-      ['C#6', 0.25], ['B5', 0.25], ['A5', 0.25], ['G#5', 0.25], ['F#5', 0.25], ['G#5', 0.25], ['A5', 0.25], ['B5', 0.25],
-      ['C#6', 0.25], ['D#6', 0.25], ['E6', 0.25], ['F#6', 0.25], ['G#6', 0.25], ['F#6', 0.25], ['E6', 0.25], ['D#6', 0.25],
-      [['C#6', 'G#6'], 0.5, 'd'], [['B5', 'F#6'], 0.5, 'd'], [['A5', 'E6'], 0.5, 'd'], [['G#5', 'D#6'], 0.5, 'd'],
-      ['C#5', 0.25], ['E5', 0.25], ['G#5', 0.25], ['C#6', 0.25], ['E6', 0.25], ['G#6', 0.25], ['C#7', 0.25], ['G#6', 0.25],
-      [['C#5', 'G#5', 'C#6'], 2, 'hd']
-    ];
-    const parsed = parseMelody([...bar1, ...bar2, ...bar3, ...bar1, ...storm, ...bar2, ...bar4, ...bar3, ...finale]);
-    const accomp = buildAccomp([
-      [['C#2', 'G#2', 'C#3'], 4, 'pulse8', 0.55],
-      [['F#2', 'C#3', 'F#3'], 4, 'pulse8', 0.55],
-      [['G#2', 'D#3', 'G#3'], 4, 'pulse8', 0.55],
-      [['C#2', 'G#2', 'C#3'], 4, 'pulse8', 0.58],
-      [['C#2', 'G#2', 'C#3'], 4, 'pulse8', 0.6],
-      [['A2', 'E3', 'A3'], 2, 'pulse8', 0.6], [['G#2', 'D#3', 'G#3'], 2, 'pulse8', 0.6],
-      [['C#2', 'G#2', 'C#3'], 4, 'pulse8', 0.62],
-      [['F#2', 'C#3', 'F#3'], 4, 'pulse8', 0.62],
-      [['B1', 'F#2', 'B2'], 4, 'pulse8', 0.62],
-      [['G#2', 'D#3', 'G#3'], 4, 'pulse8', 0.62],
-      [['C#2', 'G#2', 'C#3'], 4, 'pulse8', 0.64],
-      [['C#2', 'G#2', 'C#3'], 6, 'block', 0.68]
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const right = `
+      -/.25 G#2 C#3 E3 G#3 C#3 E3 G#3 C#4 E3 G#3 C#4 E4 G#3 C#4 E4 G#4 C#4 E4 G#4 C#5 E4 G#4 C#5 E5 G#4 C#5 E5
+      G#4+C#5+E5+G#5/.5 G#4+C#5+E5+G#5! -/.25 G#2 C3 D#3 G#3 C3 D#3 G#3 C4 D#3 G#3 C4 D#4 G#3 C4 D#4 G#4 C4
+      D#4 G#4 C5 D#4 G#4 C5 D#5 G#4 C5 D#5 G#4+C5+D#5+G#5/.5 G#4+C5+D#5+G#5! -/.25 C#3 F3 G#3 C#4 F3 G#3 C#4
+      F4 G#3 C#4 F4 G#4 C#4 F4 G#4 C#5 F4 G#4 C#5 F5 G#4 C#5 F5 G#5 C#5 F5 G#5 C#5+F5+G#5+C#6/.5
+      C#5+F5+G#5+C#6! -/.25 C#3 F#3 A3 C#4 C#4 F#4 A4 C#5 C#5 F#5 A5 C#5+F#5+C#6/.5 C#5+F#5+C#6! -/.25 C#3 E3
+      G3 C#4 C#4 E4 G4 C#5 C#5 E5 G5 C#5+G5+C#6/.5 C#5+G5+C#6! C5+G#5+C6! G#4/.25 G#5 G#4 G#5 A#4 G#5 C5 G#5
+      C#5 G#5 D#5 G#5 C5 G#5 D#5 G#5 C#5 G#5 F#5 G#5 E5 G#5 D#5 G#5 C#5 G#5 C5 G#5 A4 G5 G#4 G#5 G#4 G#5 G#4
+      G#5 A#4 G#5 C5 G#5 C#5 G#5 D#5 G#5 C5 G#5 D#5 G#5 C#5 G#5 F#5 G#5 E5 G#5 D#5 G#5 C#5 G#5 C5 G#5 A4 G5
+      G#4 G#5 A4 G5 G#4 G#5 A4 G5 G#4 G#5 A4 G5 G#4 G#5 A4 G5 G#4+G#5/1 -/3`;
+    const left = `
+      C#2/.5 G#2 C#2 G#2 C#2 G#2 C#2 G#2 C#2 G#2 C#2 G#2 C#2 G#2 C#2+C#3 G#2 C2 G#2 C2 G#2 C2 G#2 C2 G#2 C2
+      G#2 C2 G#2 C2 G#2 C2+C3 G#2 B1 G#2 B1 G#2 B1 G#2 B1 G#2 B1 G#2 B1 G#2 B1 G#2 B1+B2 G#2 A1 A2 A1 A2 A1 A2
+      A1 A2 A1 A2 A1 A2 A1 A2 A1 A2 G#1+G#2 G#3+C4 C4 C#4 D#4 E4 F#4 D#4 F#4 E4 A4 G#4 F#4 E4 D#4 C#4 G#3+C4
+      C4 C4 C#4 D#4 E4 F#4 D#4 F#4 E4 A4 G#4 F#4 E4 D#4 C#4 G#3+C4 G#3+C#4 G#3+C4 G#3+C#4 G#3+C4 G#3+C#4
+      G#3+C4 G#3+C#4 G#3+C4/1 G#1+G#2/3`;
+    return piece(right, under(left, { vel: 0.4, pedal: 1 }));
   }
 
-  // 11. Flight of the Bumblebee (Rimsky-Korsakov) — EXTREME Speed Legend!
+  // 11. Flight of the Bumblebee (Rimsky-Korsakov): the solo line; its long trills are left out
   function songBumblebee() {
-    const run1 = [
-      'E6', 'D#6', 'D6', 'C#6', 'D6', 'C#6', 'C6', 'B5',
-      'C6', 'B5', 'A#5', 'A5', 'G#5', 'A5', 'A#5', 'B5',
-      'E6', 'D#6', 'D6', 'C#6', 'D6', 'C#6', 'C6', 'B5',
-      'C6', 'B5', 'A#5', 'A5', 'G#5', 'A5', 'A#5', 'B5',
-      'A5', 'G#5', 'G5', 'F#5', 'G5', 'F#5', 'F5', 'E5',
-      'F5', 'E5', 'D#5', 'D5', 'C#5', 'D5', 'D#5', 'E5',
-      'A5', 'G#5', 'G5', 'F#5', 'F5', 'E5', 'D#5', 'D5',
-      'C#5', 'D5', 'D#5', 'E5', 'F5', 'F#5', 'G5', 'G#5'
+    const right = `
+      E6/.25 D#6 D6 C#6 D6 C#6 C6 B5 C6 B5 A#5 A5 G#5 G5 F#5 F5 E5 D#5 D5 C#5 D5 C#5 C5 B4 C5 B4 A#4 A4 G#4 G4
+      F#4 F4 E4 -/.75 E5/.25 D#5 D5 C#5 C5 F5 E5 D#5 E5 D#5 D5 C#5 C5 C#5 D5 D#5 E5 D#5 D5 C#5 C5 F5 E5 D#5 E5
+      D#5 D5 C#5 C5 C#5 D5 D#5 E5 D#5 D5 C#5 D5 C#5 C5 B4 C5 C#5 D5 D#5 E5 F5 E5 D#5 E5 D#5 D5 C#5 D5 C#5 C5
+      B4 C5 C#5 D5 D#5 E5 F#5 G5 G#5 A5 G#5 G5 F#5 F5 A#5 A5 G#5 A5 G#5 G5 F#5 F5 F#5 G5 G#5 A5 G#5 G5 F#5 F5
+      A#5 A5 G#5 A5 G#5 G5 F#5 F5 F#5 G5 G#5 A5 G#5 G5 F#5 G5 F#5 F5 E5 F5 F#5 G5 G#5 A5 A#5 A5 G#5 A5 G#5 G5
+      F#5 G5 F#5 F5 E5 F5 F#5 G5 G#5 A5 A#5 A5 G#5 A5/.5 - A4/.25 A#4 A4 G#4 A4 A#4 A4 G#4 A4 A#4 A4 G#4 A4
+      A#4 A4 G#4 A4 A#4 B4 C5 C#5 C5 B4 A#4 A4 A#4 B4 C5 C#5 C5 B4 A#4 A4/.5 - D5/.25 D#5 D5 C#5 D5 D#5 D5 C#5
+      D5 D#5 D5 C#5 D5 D#5 D5 C#5 D5 D#5 E5 F5 F#5 F5 E5 D#5 D5 D#5 E5 F5 F#5 F5 E5 D#5 D5 C#5 C5 B4 A#4 D#5
+      D5 C#5 D5 C#5 C5 B4 A#4 B4 C5 C#5 D5 C#5 C5 B4 C5 B4 A#4 A4 A#4 B4 C5 C#5 C5 C#5 D5 D#5 E5 D#5 D5 C#5 D5
+      C#5 C5 B4 C5 B4 A#4 A4 G#4 G4 F#4 F4 E4/2`;
+    // Light bass-and-chord accompaniment on every beat, following the harmony
+    const [Am, E7, A7, Dm, D7, Gm] = [
+      'A2/.5 E3+A3+C4', 'E2/.5 E3+G#3+D4', 'A2/.5 E3+G3+C#4', 'D3/.5 F3+A3+D4', 'D3/.5 F#3+A3+C4', 'G2/.5 D3+G3+A#3'
     ];
-    const climb = [
-      'A5', 'A#5', 'B5', 'C6', 'C#6', 'D6', 'D#6', 'E6',
-      'F6', 'E6', 'D#6', 'D6', 'C#6', 'C6', 'B5', 'A#5',
-      'A5', 'G#5', 'G5', 'F#5', 'F5', 'F#5', 'G5', 'G#5',
-      'A5', 'A#5', 'B5', 'C6', 'C#6', 'D6', 'D#6', 'E6',
-      'E6', 'D#6', 'D6', 'C#6', 'C6', 'B5', 'A#5', 'A5',
-      'G#5', 'G5', 'F#5', 'F5', 'E5', 'F5', 'F#5', 'G5',
-      'G#5', 'A5', 'A#5', 'B5', 'C6', 'C#6', 'D6', 'D#6'
-    ];
-    const seq = [
-      ...run1.map((n) => [n, 0.25]),
-      ...climb.map((n) => [n, 0.25]),
-      [['E6', 'A5'], 0.5, 'd'], [['D#6', 'G#5'], 0.5, 'd'], [['E6', 'A5'], 0.5, 'd'], [['A6', 'A5'], 0.5, 'd'],
-      ...run1.map((n) => [n, 0.25]),
-      ...climb.map((n) => [n, 0.25]),
-      [['E6', 'A5'], 0.5, 'd'], [['D#6', 'G#5'], 0.5, 'd'], [['E6', 'A5'], 0.5, 'd'], [['A6', 'A5'], 1.5, 'hd']
-    ];
-    const parsed = parseMelody(seq);
-    const accomp = buildAccomp([
-      [['A2', 'E3', 'A3'], 4, 'march', 0.5], [['A2', 'E3', 'A3'], 4, 'march', 0.5],
-      [['D2', 'A2', 'F3'], 4, 'march', 0.52], [['E2', 'B2', 'G#3'], 4, 'march', 0.52],
-      [['A2', 'E3', 'C4'], 4, 'pulse8', 0.55], [['D2', 'A2', 'F3'], 4, 'pulse8', 0.55],
-      [['E2', 'B2', 'G#3'], 4, 'pulse8', 0.58], [['A2', 'E3', 'A3'], 4, 'pulse8', 0.6],
-      [['A2', 'E3', 'A3'], 4, 'march', 0.55], [['A2', 'E3', 'A3'], 4, 'march', 0.55],
-      [['D2', 'A2', 'F3'], 4, 'march', 0.58], [['E2', 'B2', 'G#3'], 4, 'march', 0.58],
-      [['A2', 'E3', 'C4'], 4, 'pulse8', 0.6], [['D2', 'A2', 'F3'], 4, 'pulse8', 0.6],
-      [['E2', 'B2', 'G#3'], 4, 'pulse8', 0.62], [['A2', 'E3', 'A3'], 5, 'block', 0.66]
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const left = [
+      'E2+E3/1 -/7 E2+E3+G#3+B3/.5 -',
+      Am, Am, Am, Am, Am, Am, Am, Am, Am, E7, Am, Am, Am, E7, Am, A7,
+      Dm, Dm, Dm, Dm, Dm, Dm, Dm, Dm, Dm, A7, Dm, Dm, Dm, A7, Dm, Dm, Dm,
+      A7, A7, A7, A7, A7, A7, A7, A7, A7,
+      D7, D7, D7, D7, D7, D7, D7, D7, Gm, Gm, Gm, Gm, Gm, D7, Gm, Am, Am, E7, Am, E7,
+      'E2+B2+E3+G#3/2'
+    ].join(' ');
+    return piece(right, under(left, { vel: 0.38, pedal: 1 }));
   }
 
-  // 12. La Campanella (Franz Liszt) — EXTREME Virtuoso Bell Leaps!
+  // 12. La Campanella (Liszt, S. 141 No. 3): the bell theme, one sixteenth = a quarter beat, small ornaments left out
   function songLaCampanella() {
-    const bellPhrase = [
-      ['D#6', 0.25], ['D#7', 0.25], ['D#6', 0.25], ['D#7', 0.25], ['C#6', 0.25], ['D#7', 0.25], ['B5', 0.25], ['D#7', 0.25],
-      ['B5', 0.25], ['D#7', 0.25], ['A#5', 0.25], ['D#7', 0.25], ['G#5', 0.25], ['D#7', 0.25], ['F##5', 0.25], ['D#7', 0.25],
-      ['G#5', 0.25], ['D#7', 0.25], ['A#5', 0.25], ['D#7', 0.25], ['D#5', 0.25], ['D#7', 0.25], ['G#5', 0.25], ['D#7', 0.25],
-      ['A#5', 0.25], ['D#7', 0.25], ['B5', 0.25], ['D#7', 0.25], [['C#6', 'D#7'], 0.5, 'd'], [['D#6', 'D#7'], 0.5, 'd']
-    ];
-    // Wait: make sure F##5 uses valid note name G5!
-    const cleanBell = bellPhrase.map(([n, d, f]) => [n === 'F##5' ? 'G5' : n, d, f]);
-    const cascade = [
-      ['B5', 0.25], ['C#6', 0.25], ['D#6', 0.25], ['E6', 0.25], ['F#6', 0.25], ['E6', 0.25], ['D#6', 0.25], ['C#6', 0.25],
-      ['B5', 0.25], ['D#6', 0.25], ['F#6', 0.25], ['B6', 0.25], [['F#6', 'B6'], 0.5, 'd'], [['D#6', 'F#6'], 0.5, 'd'],
-      ['G#5', 0.25], ['A#5', 0.25], ['B5', 0.25], ['C#6', 0.25], ['D#6', 0.25], ['C#6', 0.25], ['B5', 0.25], ['A#5', 0.25],
-      ['G#5', 0.25], ['B5', 0.25], ['D#6', 0.25], ['G#6', 0.25], [['G#5', 'D#6', 'G#6'], 1.5, 'hd']
-    ];
-    const grandFinale = [
-      ['D#6', 0.25], ['E6', 0.25], ['F#6', 0.25], ['G#6', 0.25], ['A#6', 0.25], ['G#6', 0.25], ['F#6', 0.25], ['E6', 0.25],
-      ['D#6', 0.25], ['D#7', 0.25], ['C#6', 0.25], ['D#7', 0.25], ['B5', 0.25], ['D#7', 0.25], ['A#5', 0.25], ['D#7', 0.25],
-      [['G#5', 'G#6'], 0.5, 'd'], [['A#5', 'A#6'], 0.5, 'd'], [['B5', 'B6'], 0.5, 'd'], [['C#6', 'C#7'], 0.5, 'd'],
-      [['D#6', 'G#6'], 0.5, 'd'], ['C#6', 0.25], ['B5', 0.25], ['A#5', 0.25], ['G#5', 0.25], ['A#5', 0.25], ['B5', 0.25],
-      [['G#5', 'D#6', 'G#6'], 2, 'hd']
-    ];
-    const parsed = parseMelody([...cleanBell, ...cascade, ...cleanBell, ...cascade, ...cleanBell, ...grandFinale]);
-    const accomp = buildAccomp([
-      [['G#2', 'D#3', 'B3'], 4, 'waltz', 0.46], [['D#2', 'A#2', 'G3'], 4, 'waltz', 0.46],
-      [['B2', 'F#3', 'D#4'], 4, 'arp8', 0.48], [['G#2', 'D#3', 'B3'], 4, 'arp8', 0.5],
-      [['G#2', 'D#3', 'B3'], 4, 'waltz', 0.5], [['D#2', 'A#2', 'G3'], 4, 'waltz', 0.5],
-      [['B2', 'F#3', 'D#4'], 4, 'pulse8', 0.54], [['G#2', 'D#3', 'B3'], 4, 'pulse8', 0.55],
-      [['G#2', 'D#3', 'B3'], 4, 'pulse8', 0.58], [['D#2', 'A#2', 'G3'], 4, 'pulse8', 0.58],
-      [['B2', 'F#3', 'D#4'], 4, 'pulse8', 0.6], [['D#2', 'A#2', 'G3'], 2, 'pulse8', 0.62], [['G#2', 'D#3', 'G#3'], 5, 'block', 0.65]
-    ], 'piano');
-    return { events: parsed.events, accomp, totalBeats: parsed.totalBeats };
+    const right = `
+      D#5/.25 D#6 D#6 D#7 D#6 D#7 C#6 D#7 B5 D#7 B5 D#7 A#5 D#7 G#5 D#7 G5 D#7 G#5 D#7 A#5 D#7 D#5 D#7 D#5 D#6
+      E5 D#6 D#5 D#6 C#5 D#6 B4 D#6 B4 D#6 A#4 D#6 G#4 D#6 G4 D#6 G#4 D#6 A#4 D#6 D#4 D#5 D#5 D#6 D#6 D#7 D#6
+      D#7 C#6 D#7 B5 D#7 B5 D#7 A#5 D#7 G#5 D#7 G5 D#7 G#5 D#7 A#5 D#7 D#5 D#7 D#5 D#6 E5 D#6 D#5 D#6 C#5+D#5
+      D#6 D#5 D#6 G#5 B5 D#6 D#7 D#5 D#6 G5 A#5 D#6 D#7 G#3 D#4 B4 G#5 D#5 D#6 D#7 D#6 D#7 D#6 D#7 C#6 B5 D#7
+      B5 D#7 A#5 D#7 G#5 D#7 G5 D#7 G#5 D#7 A#5 D#7 D#5 D#7 D#5 D#6 E5 D#6 D#5 D#6 C#5 D#6 B4 D#6 B4 D#6 A#4
+      D#6 G#4 D#6 G4 D#6 G#4 D#6 A#4 D#6 D#4 D#5 D#5 D#6 D#6 D#7 D#6 D#7 C#6 D#7 B5 D#7 B5 D#7 A#5 D#7 G#5 D#7
+      G5 D#7 G#5 D#7 A#5 D#7 D#5 D#7 D#5 D#6 E5 G#6 D#5 G#6 C#5 G#6 D#5 D#6 G#5 B5 D#6 D#7 D#5 D#6 G5 A#5 D#6
+      D#7 G#2 B3 D#4 G#4 D#5 G#5 B5 D#6 G#6/.5`;
+    const left = `
+      -/2 G#3+D#4+B4/.5 -/1 B3+G#4+D#5/.5 -/1 D#4+A#4+G5/.5 -/1 G4+A#4/.5 -/1 G#4/.5 -/1 B3+D4+F4/.5 -/1
+      D#4+G4/.5 -/2.5 G#3+D#4+B4/.5 -/1 B3+G#4+D#5/.5 -/1 D#4+A#4+G5/.5 -/1 G4+A#4/.5 -/1 G#4+B4/.5 -/1
+      D#4+G4+C#5/.5 -/4 G#2/.5 D#3+B3/.25 -/.75 B2/.5 G#3+D#4/.25 -/.75 D#3/.5 A#3+G4/.25 -/.75 G4+A#4/.5
+      G4+A#4/.25 -/.75 G#4/.5 G#4/.25 -/.75 B3+D4+F4/.5 B3+D4+F4/.25 -/.75 D#3+G4/.5 -/2.5 G#2/.5 D#3+B3/.25
+      -/.75 B2/.5 G#3+D#4/.25 -/.75 D#3/.5 A#3+G4 - C#4+G#4+A#4 D#4+G#4+A#4 E4+G#4+A#4 D#4+G#4+B4 -/1
+      D#3+C#4+G4/.5 -/3.5`;
+    return piece(right, under(left, { vel: 0.42, pedal: 1.5, from: 0.5 }));
   }
 
   // =========================================================================
@@ -660,7 +478,8 @@ window.MT = window.MT || {};
       artist: 'Johann Pachelbel',
       genre: 'classic',
       difficulty: 'normal',
-      bpm: 82,
+      bpm: 96,
+      level: 1.6,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'aurora',
@@ -675,6 +494,7 @@ window.MT = window.MT || {};
       genre: 'classic',
       difficulty: 'normal',
       bpm: 88,
+      level: 1.2,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sakura',
@@ -697,12 +517,14 @@ window.MT = window.MT || {};
     {
       id: 'twinkle',
       previewBeat: 48,
+      foldQuick: true,
       title: 'Twinkle Star Variations',
       titleKo: '작은 별 변주곡 (입문 추천)',
       artist: 'W. A. Mozart',
       genre: 'classic',
       difficulty: 'easy',
       bpm: 82,
+      level: 1.6,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'aurora',
@@ -724,7 +546,7 @@ window.MT = window.MT || {};
     },
     {
       id: 'turkish_march',
-      previewBeat: 42,
+      previewBeat: 48,
       title: 'Turkish March',
       titleKo: '터키 행진곡 (Rondo Alla Turca)',
       artist: 'W. A. Mozart',
@@ -745,6 +567,7 @@ window.MT = window.MT || {};
       genre: 'classic',
       difficulty: 'normal',
       bpm: 86,
+      level: 1.3,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'emerald',
@@ -752,12 +575,14 @@ window.MT = window.MT || {};
     },
     {
       id: 'nocturne',
+      foldQuick: true,
       title: 'Nocturne Op. 9 No. 2',
       titleKo: '쇼팽 녹턴 Op. 9 No. 2',
       artist: 'Frédéric Chopin',
       genre: 'classic',
       difficulty: 'easy',
       bpm: 72,
+      level: 1.45,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sunset',
@@ -772,6 +597,7 @@ window.MT = window.MT || {};
       genre: 'classic',
       difficulty: 'hard',
       bpm: 92,
+      level: 1.15,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sunset',
@@ -779,7 +605,6 @@ window.MT = window.MT || {};
     },
     {
       id: 'moonlight_3',
-      previewBeat: 16,
       title: 'Moonlight Sonata 3rd Mov.',
       titleKo: '월광 소나타 3악장',
       artist: 'Ludwig van Beethoven',
@@ -806,13 +631,12 @@ window.MT = window.MT || {};
     },
     {
       id: 'la_campanella',
-      previewBeat: 16,
       title: 'La Campanella',
       titleKo: '라 캄파넬라 (리스트)',
       artist: 'Franz Liszt',
       genre: 'extreme',
       difficulty: 'extreme',
-      bpm: 94,
+      bpm: 84,
       voice: 'grand',
       accompStyle: 'piano',
       theme: 'sakura',
@@ -893,12 +717,19 @@ window.MT = window.MT || {};
     return quick / events.length >= 0.3 ? 0.25 : 0.5;
   }
 
-  /** Notes faster than an eighth are played automatically by the tile before them (Easy, and songs with foldQuick). */
+  /**
+   * Notes faster than an eighth, and quick notes leading into the next beat, are played by the tile
+   * before them (Easy, and songs with foldQuick).
+   */
   function foldQuickNotes(events) {
     const out = [];
-    for (const e of events) {
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
       const prev = out[out.length - 1];
-      if (prev && !e.isHold && e.beat - prev.beat < 0.49) {
+      const toNext = i + 1 < events.length ? events[i + 1].beat - e.beat : 9;
+      const offBeat = Math.abs(e.beat * 2 - Math.round(e.beat * 2)) > 0.01;
+      const leadsIn = offBeat && toNext < 0.49 && prev && !prev.isHold && e.beat - prev.beat < 1.3;
+      if (prev && !e.isHold && (e.beat - prev.beat < 0.49 || leadsIn)) {
         prev.follow.push({ dt: e.beat - prev.beat, notes: e.notes, duration: e.duration });
       } else {
         out.push(Object.assign({ follow: [] }, e));

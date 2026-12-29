@@ -47,3 +47,5 @@ python -m http.server 8000
 ## 🎼 크레딧
 
 - 피아노 샘플: [Salamander Grand Piano](https://github.com/Tonejs/audio) — Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). 23개 음만 골라 여운을 줄이고 `js/piano-samples.js`에 내장했습니다.
+- 클래식 10곡의 음은 저작권이 끝난 원곡의 악보와 대조했습니다. 참고 자료: [Mutopia Project](https://www.mutopiaproject.org/) (캐논, 엘리제, 녹턴, 터키 행진곡, 월광), ASAP 데이터셋 (라 캄파넬라), OpenEWLD·Musica Viva 등의 공개 악보 (백조의 호수, 헝가리 무곡, 왕벌의 비행).
+- 게임에 맞춘 부분: 백조의 호수(가운데 부분), 헝가리 무곡, 왕벌의 비행, 작은 별 변주 부분의 왼손은 화성에 맞춰 편곡했고, 아주 짧은 꾸밈음은 뺐습니다. 캐논의 빠른 변주에서는 제2·3 바이올린을 단순하게 줄였습니다.
