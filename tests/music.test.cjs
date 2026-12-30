@@ -50,16 +50,31 @@ test('the two Canon charts keep their own intro, variation and cadence', () => {
   }
 });
 
-test('ending excerpt holds the tie across bar 4 and ends after bar 8', () => {
+test('the C-major ending follows bars 5–48 with ties, rests and the final hold', () => {
   const s = song('friends_ending');
   const { events, totalBeats, accomp } = s.compose();
-  assert.equal(totalBeats, 32);
-  assert.equal(events.length, 41);
-  const tie = events.findIndex(e => e.beat === 11.5);
-  assert.equal(events[tie].duration, 4.5);
-  assert.equal(events[tie + 1].beat, 16);
-  assert.ok(accomp.every(e => e.beat + e.duration <= totalBeats));
-  assert.equal(mt.buildSongChart(s).tiles[tie].isHold, true);
+  assert.equal(totalBeats, 44 * 4);
+  assert.equal(events.length, 213);
+  assert.equal(accomp.length, 0);
+  const bar = n => (n - 5) * 4;
+  const at = (n, offset = 0) => events.find(e => e.beat === bar(n) + offset);
+  assert.deepEqual(at(5).notes, ['E4']);
+  assert.deepEqual(at(10, 0.5).notes, ['Ab4']);
+  assert.equal(at(10, 1.5).duration, 1.5);
+  assert.deepEqual(at(14).notes, ['G4']);
+  for (const n of [9, 17, 22, 24, 29, 33, 46]) {
+    assert.ok(at(n, 3.5).duration > 0.5);
+    assert.equal(at(n + 1), undefined);
+  }
+  assert.equal(at(30, 0.5).duration, 3.5);
+  for (const n of [21, 31, 43, 44]) {
+    assert.ok(events.every(e => e.beat + e.duration <= bar(n) || e.beat >= bar(n + 1)));
+  }
+  const last = mt.buildSongChart(s).tiles.at(-1);
+  assert.deepEqual(last.notes, ['C5']);
+  assert.equal(last.beat, bar(48));
+  assert.equal(last.isHold, true);
+  assert.equal(last.beat + last.duration, totalBeats);
 });
 
 test('the ending finishes once even after misses, without queuing a crown lap', () => {

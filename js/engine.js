@@ -846,7 +846,15 @@ window.MT = window.MT || {};
       const tileStyle = window.MT.getTileStyle(settings.tileStyle);
 
       const visibleTiles = [];
+      let resting = false;
       for (const tile of this.tiles) {
+        // A full bar of silence can leave the stage empty. Show a cue until
+        // the next tile enters from the top, without covering playable notes.
+        if (!this.accomp.length && tile.gap - tile.duration >= 4 &&
+            this.currentBeat >= tile.beat + tile.duration &&
+            this.currentBeat < tile.beat + tile.gap - layout.judgeY / layout.pxPerBeat) {
+          resting = true;
+        }
         const h = this._getTileHeight(tile, layout);
         const bottomY = layout.judgeY - (tile.beat - this.currentBeat) * layout.pxPerBeat;
         const topY = bottomY - h;
@@ -864,6 +872,7 @@ window.MT = window.MT || {};
         theme,
         tileStyle,
         visibleTiles,
+        resting,
         lanePressGlow: this.lanePressGlow,
         showKeyHints: settings.showKeyHints && this.hasKeyboard,
         keyLabels: settings.keyLabels,

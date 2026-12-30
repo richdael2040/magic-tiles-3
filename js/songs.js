@@ -285,35 +285,58 @@ window.MT = window.MT || {};
       { vel: 0.42, pedal: 2 }));
   }
 
-  // “We Are All Friends” — only the eight bars in the supplied violin/piano
-  // excerpt. The E in bar 3 ties over the entire fourth bar. The violins enter
-  // in bar 5; merge each tie into one attack, including the second violin.
+  // We Are All Friends — supplied C-major melody, one beat per quarter.
+  // Start on bar 5 and finish on the sustained C in bar 48. The outer bars
+  // are silent. Joined notes across bar lines have a single attack.
   function songFriendsEnding() {
-    const lead = `
-      G4+B4/1 C#5/.5 D5 - C#5 D5/1
-      F#4+A4/1 C#5/.5 D5 - C#5 D5/1
-      A4/.5 B4 C#5 D5 C#5 D5/1 E5/4.5
-      F#4/.5 A4 A4 A4/1 F#4/.5 A4/1
-      F#4/.5 A4 A4 A4/1 B4/.5 A4/1
-      D5/.5 D5 D5 - D5 D5 D5 -
-      D5 B4 B4 B4/1 A4/.5 B4/1`;
-    const bass = `
-      G3+D4/1 -/3 D3+A3/1 -/3
-      A2+C#3+E3/1 - A2/.5 B2/1 C#3/1 A3/.5 A3 A3 A3/2
-      D2+D3/1 -/3 C#2+C#3/1 -/3 C2+C3/1 -/3 B1+B2/1 -/3`;
-    const chords = `
-      -/16 -/1 D4+F#4+A4/2 D4+F#4+A4/1
-      -/1 C#4+F#4+A4/2 C#4+F#4+A4/1
-      -/1 D4+F#4+A4/2 D4+F#4+A4/1
-      -/1 B3+D4+G4/2 B3+D4+G4/1`;
-    const violin = `
-      -/16 D4/1 -/.5 D4/1 D4/.5 F#4/1
-      C#4/1 -/.5 C#4/1 E4/.5 F#4/1
-      A4/.5 A4 A4 - F#4 F#4 F#4 -
-      B4 G4 G4 G4/1 F#4/.5 G4/1`;
-    return piece(lead, under(bass, { vel: 0.51 }), under(chords, { vel: 0.38 }),
-      under(violin, { vel: 0.47 }));
+    const verse = 'E4/.5 G4 G4 G4/1 E4/.5 G4/1';
+    const answer = 'C5/.5 A4 A4 A4/1 G4/.5 A4/1';
+    const call = 'A4/.5 B4 C5 B4 C5 B4 C5 -';
+    const reply = 'G4/.5 B4 C5 B4 C5 B4 C5 -';
+    return piece([
+      // 5–8
+      verse,
+      'E4/.5 G4 G4 G4/1 A4/.5 G4/1',
+      'C5/.5 C5 C5 - C5 C5 C5 -',
+      answer,
+      // 9–12
+      'F4/.5 F4 G4 G4 A4 A4 B4 C5/1 Ab4/1 Ab4/1.5 -/1',
+      'E5/.5 E5 E5 E5/1 C5/.5 E5/1',
+      'D5/1 -/3',
+      // 13–16. Bar 14 follows the staff (G), not the conflicting syllable.
+      verse,
+      'G4/.5 G4 G4 G4/1 A4/.5 G4/1',
+      'C5/.5 C5 C5 C5 C5 C5 C5 C5',
+      answer,
+      // 17–21
+      'C4/.5 C4 D4 D4 E4 E4 F4 G4/1 G4/.5 G4 G4 G4 F4 -/1',
+      'E4/.5 E4 E4 E4/1 D4/.5 C4/1',
+      'D4/1 -/3 -/4',
+      // 22–27
+      'A4/.5 B4 C5 B4 C5/1 C5/.5 B4/1 C5/.5 D5 D5 D5 B4 -/1',
+      'B4/.5 A4 B4 A4 B4 C5 D5 C5/1.5 B4/1 A4 -',
+      'A4/.5 B4 C5 C5 -/2',
+      'B4/.5 C5 D5 D5 -/2',
+      // 28–31
+      'B4/.5 C5 D5 C5 E5/1 E5',
+      'E5/1 F5 E5 D5/.5 D5/1 C5/3.5 -/4',
+      // 32–39
+      call,
+      'G4/.5 B4 C5 B4 C5 B4 C5 E4/1 E4/.5 F4 F4 G4 A4 G4 F4',
+      'E4/1 C4 D4 -',
+      call, reply,
+      'E5/.5 E5 E5 D5/1 C5/.5 B4/1',
+      'C5/4',
+      // 40–48
+      '-/1 C5 D5/2',
+      call, reply,
+      '-/4 -/4',
+      call,
+      'G4/.5 B4 C5 B4 C5 B4 C5 E5/1 E5/.5 F5 G5 D5 C5 B4/1',
+      'C5/4'
+    ].join(' '));
   }
+
   // 3. Für Elise, WoO 59 (Beethoven): the whole first part, one sixteenth = half a beat
   function songFurElise() {
     const right = `
@@ -707,9 +730,9 @@ window.MT = window.MT || {};
       id: 'friends_ending',
       singlePass: true,
       preserveScore: true,
-      previewBeat: 16,
-      title: 'We Are All Friends · Bars 1–8',
-      titleKo: '우리는 모두 친구 · 1~8마디',
+      previewBeat: 0,
+      title: 'We Are All Friends',
+      titleKo: '우리는 모두 친구',
       artist: '포켓몬스터 엔딩',
       genre: 'edm',
       difficulty: 'easy',

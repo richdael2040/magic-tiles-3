@@ -509,7 +509,8 @@ window.MT = window.MT || {};
 
       if (state.showKeyHints) this._keys(c, W, H, laneW, state, accent);
       this._judgement(c, W, H, state, accent);
-      if (state.phase === 'waiting_start') this._startHint(c, W, H, now);
+      if (state.phase === 'waiting_start') this._hint(c, W, H * 0.87, now, 'start_hint');
+      if (live && state.resting) this._hint(c, W, H * 0.5, now, 'rest_hint');
       if (this.banner) this._banner(c, W, H);
       if (state.phase === 'countdown' && state.countdownText) this._countdown(c, W, H, state);
 
@@ -804,16 +805,16 @@ window.MT = window.MT || {};
       c.restore();
     }
 
-    _startHint(c, W, H, now) {
+    _hint(c, W, y, now, key) {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.font = `700 15px "Noto Sans KR", ${FONT}`;
-      const text = window.MT.t('start_hint');
+      const text = window.MT.t(key);
       const w = c.measureText(text).width + 34;
-      const y = H * 0.87;
-      c.globalAlpha = 0.8 + 0.2 * Math.sin(now * 4);
+      const resting = key === 'rest_hint';
+      c.globalAlpha = resting ? 1 : 0.8 + 0.2 * Math.sin(now * 4);
       roundRect(c, W / 2 - w / 2, y - 18, w, 36, 18);
-      c.fillStyle = 'rgba(9,11,36,0.62)';
+      c.fillStyle = resting ? 'rgba(9,11,36,0.86)' : 'rgba(9,11,36,0.62)';
       c.fill();
       c.fillStyle = '#ffffff';
       c.fillText(text, W / 2, y + 1);
