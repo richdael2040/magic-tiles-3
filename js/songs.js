@@ -311,35 +311,8 @@ window.MT = window.MT || {};
       C#4/1 -/.5 C#4/1 E4/.5 F#4/1
       A4/.5 A4 A4 - F#4 F#4 F#4 -
       B4 G4 G4 G4/1 F#4/.5 G4/1`;
-    // Keep the score intact on every pass. Switch which part the tiles play
-    // without starting a new lap or speeding up between repeats.
-    const parts = { lead, bass, chords, violin };
-    const passes = [
-      { solo: 'lead',   fill: false, volume: 1 },
-      { solo: 'violin', fill: true,  volume: 0.94 },
-      { solo: 'piano',  fill: false, volume: 0.88 },
-      { solo: 'lead',   fill: true,  volume: 1.1 }
-    ];
-    const levels = { lead: 0.76, bass: 0.51, chords: 0.38, violin: 0.47 };
-    const events = [], accomp = [];
-    const beats = 8 * 4;
-    for (const [part, text] of Object.entries(parts)) {
-      const notes = parseMelody(line(text)).events;
-      passes.forEach(({ solo, fill, volume }, i) => {
-        for (const e of notes) {
-          const beat = i * beats + e.beat;
-          // On alternate passes play the left-hand fill under the tied E.
-          let playable;
-          if (e.beat < 16) playable = part === (fill && e.beat >= 11.5 ? 'bass' : 'lead');
-          else if (solo === 'piano') playable = part === 'bass' || part === 'chords';
-          else playable = part === solo;
-          if (playable) events.push({ ...e, beat });
-          else accomp.push({ beat, duration: e.duration, notes: e.notes, style: 'piano', vel: levels[part] * volume });
-        }
-      });
-    }
-    events.sort((a, b) => a.beat - b.beat);
-    return { events, accomp, totalBeats: beats * passes.length };
+    return piece(lead, under(bass, { vel: 0.51 }), under(chords, { vel: 0.38 }),
+      under(violin, { vel: 0.47 }));
   }
   // 3. Für Elise, WoO 59 (Beethoven): the whole first part, one sixteenth = half a beat
   function songFurElise() {
@@ -732,10 +705,11 @@ window.MT = window.MT || {};
     },
     {
       id: 'friends_ending',
+      singlePass: true,
       preserveScore: true,
       previewBeat: 16,
-      title: 'We Are All Friends · Extended',
-      titleKo: '우리는 모두 친구 · 확장판',
+      title: 'We Are All Friends · Bars 1–8',
+      titleKo: '우리는 모두 친구 · 1~8마디',
       artist: '포켓몬스터 엔딩',
       genre: 'edm',
       difficulty: 'easy',

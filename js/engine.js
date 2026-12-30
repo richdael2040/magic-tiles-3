@@ -73,6 +73,10 @@ window.MT = window.MT || {};
       return this.baseSpeedMult * this.loopSpeedMult;
     }
 
+    get isCrownStage() {
+      return this.starsEarned >= 3 && !this.song.singlePass;
+    }
+
     getBps() {
       if (!this.song) return 2;
       return (this.song.bpm / 60) * this.getEffectiveSpeed() * this.tempoFollow;
@@ -541,7 +545,7 @@ window.MT = window.MT || {};
         this._updatePlaying(songDt);
       }
 
-      this.renderer.updateVfx(dt, this.starsEarned >= 3);
+      this.renderer.updateVfx(dt, this.isCrownStage);
       this._renderStage();
     }
 
@@ -624,8 +628,13 @@ window.MT = window.MT || {};
       // 4. Seamless Star 1/2/3 -> Crown 1/2/3 Endless Speed-Up Progression!
       this._updateProgression();
 
-      // 5. Queue next endless loop ahead of time so scrolling NEVER has a gap!
-      if (this.currentBeat > this.nextLoopStartBeat - 14) {
+      // Leave time for the last note to ring and for late taps to be judged.
+      if (this.song.singlePass) {
+        if (this.currentBeat >= this.loopTotalBeats + 0.35 * bps) {
+          this.finishToResults();
+          return;
+        }
+      } else if (this.currentBeat > this.nextLoopStartBeat - 14) {
         this._appendNextLoop();
       }
 
@@ -743,7 +752,7 @@ window.MT = window.MT || {};
      */
     _updateProgression() {
       const loopLen = Math.max(16, this.loopTotalBeats);
-      const crownStage = this.starsEarned >= 3;
+      const crownStage = this.isCrownStage;
       const points = crownStage ? [0.33, 0.66, 0.98] : [0.333, 0.666, 0.985];
       const marks = crownStage ? this.crownMarks : this.starMarks;
       const stageLen = crownStage ? loopLen * 1.15 : loopLen;
@@ -764,7 +773,7 @@ window.MT = window.MT || {};
           window.MT.Audio.playStar();
         }
         this.renderer.spawnMilestoneConfetti(crownStage);
-        if (!crownStage && this.starsEarned === 3) {
+        if (!crownStage && this.isCrownStage) {
           this.stageStartBeat = this.currentBeat;
           this.crownStartBeat = this.currentBeat;
           this.checkpoint = 0;
@@ -779,6 +788,8 @@ window.MT = window.MT || {};
         }
         this._emitHud(true);
       }
+
+      if (this.song.singlePass) return;
 
       // Lap over with something still missing: go round again for it
       const lapLen = crownStage ? stageLen : loopLen + 2;
@@ -868,7 +879,7 @@ window.MT = window.MT || {};
     _emitHud(forceMilestone, scorePop = false) {
       if (!this.cb.onHudUpdate || !this.song) return;
       const loopLen = Math.max(16, this.loopTotalBeats);
-      const isCrownStage = this.starsEarned >= 3;
+      const isCrownStage = this.isCrownStage;
       const stageLen = isCrownStage ? loopLen * 1.15 : loopLen;
       const progress = Math.max(0, Math.min(1, (this.currentBeat - this.stageStartBeat) / stageLen));
       this.cb.onHudUpdate({

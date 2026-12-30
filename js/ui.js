@@ -147,7 +147,6 @@ window.MT = window.MT || {};
           this.returnToLobby();
           return;
         }
-        // The song never ends by itself, so this is where a run gets its results and is saved
         $('overlay-pause').classList.add('hidden');
         this.engine.finishToResults();
       });
@@ -693,7 +692,7 @@ window.MT = window.MT || {};
       });
 
       const crownRow = $('result-crowns-row');
-      crownRow.classList.toggle('hidden', summary.stars < 3);
+      crownRow.classList.toggle('hidden', summary.song.singlePass || summary.stars < 3);
       const crownEls = crownRow.querySelectorAll('.award');
       crownEls.forEach((el) => el.classList.remove('earned'));
       if (summary.stars >= 3) {
