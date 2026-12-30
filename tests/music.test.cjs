@@ -50,16 +50,29 @@ test('the two Canon charts keep their own intro, variation and cadence', () => {
   }
 });
 
-test('ending excerpt holds the tie across bar 4 and ends after bar 8', () => {
+test('ending changes playable parts across four uninterrupted passes of the same score', () => {
   const s = song('friends_ending');
   const { events, totalBeats, accomp } = s.compose();
-  assert.equal(totalBeats, 32);
-  assert.equal(events.length, 41);
-  const tie = events.findIndex(e => e.beat === 11.5);
-  assert.equal(events[tie].duration, 4.5);
-  assert.equal(events[tie + 1].beat, 16);
-  assert.ok(accomp.every(e => e.beat + e.duration <= totalBeats));
-  assert.equal(mt.buildSongChart(s).tiles[tie].isHold, true);
+  const { tiles } = mt.buildSongChart(s);
+  assert.equal(totalBeats, 128);
+  assert.equal(tiles.length, 156);
+  const score = [...events, ...accomp];
+  const part = (list, start) => list.filter(e => e.beat >= start && e.beat < start + 32);
+  const music = start => part(score, start)
+    .map(e => [e.beat - start, e.duration, e.notes]).sort();
+  assert.ok(score.every(e => e.beat % 32 + e.duration <= 32));
+  for (const start of [0, 32, 64, 96]) {
+    assert.deepEqual(music(start), music(0));
+    const section = part(tiles, start);
+    assert.equal(section[0].beat, start);
+    assert.equal(section.at(-1).beat + section.at(-1).duration, start + 32);
+    assert.ok(section.every((t, i) => !i || t.beat >= section[i - 1].beat + section[i - 1].duration));
+    const tie = part(score, start).filter(e => e.beat === start + 11.5 && e.duration === 4.5);
+    assert.equal(tie.length, 1);
+    assert.equal(section.find(t => t.beat === start + 11.5).isHold, start % 64 === 0);
+  }
+  assert.equal(new Set([0, 32, 64, 96].map(start =>
+    JSON.stringify(part(tiles, start).map(t => t.notes)))).size, 4);
 });
 
 test('a change in tap pace reaches the folded melody and backing together', () => {
